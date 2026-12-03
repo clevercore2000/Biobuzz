@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -9,21 +9,23 @@ import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
 /**
  * Two-roller outtake, commanded in RPM.
- * Open-loop feedforward only: the target RPM is converted to a motor power, no encoder feedback.
+ * Open-loop feedforward only: the target RPM is converted to a motor power.
+ * Encoder speed is read for telemetry only; it does not affect the motor power.
  */
 public class Outtake implements Subsystem {
     public enum State { OFF, ON }
 
-    private final DcMotor front, back;
+    private final DcMotorEx front, back;
     private State state = State.OFF;
 
     /** Custom targets set from code; null means "use Constants" (live-tunable in Dashboard). */
     private Double frontTargetOverride = null, backTargetOverride = null;
     private double frontPower, backPower;
+    private double frontMeasuredRPM, backMeasuredRPM;
 
     public Outtake(HardwareMap hardwareMap) {
-        front = hardwareMap.get(DcMotor.class, HardwareNames.OUTTAKE_FRONT);
-        back  = hardwareMap.get(DcMotor.class, HardwareNames.OUTTAKE_BACK);
+        front = hardwareMap.get(DcMotorEx.class, HardwareNames.OUTTAKE_FRONT);
+        back  = hardwareMap.get(DcMotorEx.class, HardwareNames.OUTTAKE_BACK);
     }
 
     public void setState(State state) { this.state = state; }
@@ -53,8 +55,15 @@ public class Outtake implements Subsystem {
         return backTargetOverride != null ? backTargetOverride : Constants.Outtake.BACK_TARGET_RPM;
     }
 
+    /** Measured roller speed from the encoders (0 if no encoder cable is connected). */
+    public double getFrontMeasuredRPM() { return frontMeasuredRPM; }
+    public double getBackMeasuredRPM()  { return backMeasuredRPM; }
+
     @Override
     public void update() {
+        frontMeasuredRPM = ticksPerSecondToRPM(front.getVelocity());
+        backMeasuredRPM  = ticksPerSecondToRPM(back.getVelocity());
+
         if (state == State.OFF) {
             frontPower = 0;
             backPower = 0;
@@ -68,6 +77,10 @@ public class Outtake implements Subsystem {
 
     private static double clampRPM(double rpm) {
         return Math.max(0, Math.min(rpm, Constants.Outtake.MAX_MOTOR_RPM));
+    }
+
+    private static double ticksPerSecondToRPM(double ticksPerSecond) {
+        return ticksPerSecond / Constants.Outtake.MOTOR_TICKS_PER_REV * 60.0;
     }
 
     private static double rpmToPower(double rpm) {
@@ -89,6 +102,7 @@ public class Outtake implements Subsystem {
     public void addTelemetry(Telemetry telemetry) {
         telemetry.addData("Outtake", state);
         telemetry.addData("  Target RPM", "front %.0f  back %.0f", getFrontTargetRPM(), getBackTargetRPM());
+        telemetry.addData("  Measured RPM", "front %.0f  back %.0f", frontMeasuredRPM, backMeasuredRPM);
         telemetry.addData("  Motor Power", "front %.2f  back %.2f", frontPower, backPower);
     }
 }

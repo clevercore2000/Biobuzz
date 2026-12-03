@@ -24,6 +24,9 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  *   Back           reset RPMs to the Constants defaults
  *   Sticks         drive, to reposition between shots
  *
+ * Telemetry shows target vs. measured (encoder) RPM. In FTC Dashboard, graph
+ * "front target", "front measured", "back target" and "back measured".
+ *
  * When you find good values, copy them into config/Constants.java.
  */
 @TeleOp(name = "Test - Shooter", group = "Test")
@@ -81,10 +84,20 @@ public class ShooterTest extends LinearOpMode {
             telemetry.addLine("=== SHOOTER TEST ===");
             telemetry.addData("Step", "%.0f RPM  (B to change)", step);
             telemetry.addData("Outtake", robot.outtake.getState() == Outtake.State.ON ? "ON" : "OFF  (X to start)");
-            telemetry.addData("Front RPM", "%.0f  (dpad up/down)", frontRPM);
-            telemetry.addData("Back RPM", "%.0f  (dpad right/left)", backRPM);
+            telemetry.addData("Front RPM", "target %.0f | measured %.0f  (dpad up/down)",
+                    frontRPM, robot.outtake.getFrontMeasuredRPM());
+            telemetry.addData("Back RPM", "target %.0f | measured %.0f  (dpad right/left)",
+                    backRPM, robot.outtake.getBackMeasuredRPM());
             telemetry.addData("Feeding", feeding ? "YES" : "no  (right trigger)");
             telemetry.addLine();
+
+            // Plain numbers so FTC Dashboard can graph them.
+            boolean on = robot.outtake.getState() == Outtake.State.ON;
+            telemetry.addData("front target", on ? frontRPM : 0);
+            telemetry.addData("front measured", robot.outtake.getFrontMeasuredRPM());
+            telemetry.addData("back target", on ? backRPM : 0);
+            telemetry.addData("back measured", robot.outtake.getBackMeasuredRPM());
+
             robot.update(telemetry);
         }
         robot.stop();

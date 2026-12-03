@@ -1,0 +1,60 @@
+package org.firstinspires.ftc.teamcode.subsystems;
+
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.HardwareMap;
+
+import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.config.HardwareNames;
+
+public class MecanumDrive implements Subsystem {
+    private final DcMotor frontLeft, frontRight, backLeft, backRight;
+
+    private double forward, strafe, turn;
+
+    public MecanumDrive(HardwareMap hardwareMap) {
+        frontLeft  = hardwareMap.get(DcMotor.class, HardwareNames.FRONT_LEFT);
+        frontRight = hardwareMap.get(DcMotor.class, HardwareNames.FRONT_RIGHT);
+        backLeft   = hardwareMap.get(DcMotor.class, HardwareNames.BACK_LEFT);
+        backRight  = hardwareMap.get(DcMotor.class, HardwareNames.BACK_RIGHT);
+
+        frontRight.setDirection(DcMotorSimple.Direction.REVERSE);
+        backRight.setDirection(DcMotorSimple.Direction.REVERSE);
+    }
+
+    /** Set the robot-relative drive command. Values are roughly in [-1, 1]. */
+    public void drive(double forward, double strafe, double turn) {
+        this.forward = forward;
+        this.strafe = strafe;
+        this.turn = turn;
+    }
+
+    @Override
+    public void update() {
+        double frontLeftPower  = forward + strafe + turn;
+        double frontRightPower = forward - strafe - turn;
+        double backLeftPower   = forward - strafe + turn;
+        double backRightPower  = forward + strafe - turn;
+
+        double max = 1.0;
+        max = Math.max(max, Math.abs(frontLeftPower));
+        max = Math.max(max, Math.abs(frontRightPower));
+        max = Math.max(max, Math.abs(backLeftPower));
+        max = Math.max(max, Math.abs(backRightPower));
+
+        frontLeft.setPower(frontLeftPower / max);
+        frontRight.setPower(frontRightPower / max);
+        backLeft.setPower(backLeftPower / max);
+        backRight.setPower(backRightPower / max);
+    }
+
+    @Override
+    public void stop() {
+        drive(0, 0, 0);
+    }
+
+    @Override
+    public void addTelemetry(Telemetry telemetry) {
+        telemetry.addData("Drive", "fwd %.2f  strafe %.2f  turn %.2f", forward, strafe, turn);
+    }
+}

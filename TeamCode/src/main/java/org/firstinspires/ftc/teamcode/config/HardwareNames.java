@@ -1,0 +1,17 @@
+package org.firstinspires.ftc.teamcode.config;
+
+/** Device names as set in the Robot Controller configuration. */
+public final class HardwareNames {
+    private HardwareNames() {}
+
+    public static final String FRONT_LEFT  = "fl";
+    public static final String FRONT_RIGHT = "fr";
+    public static final String BACK_LEFT   = "bl";
+    public static final String BACK_RIGHT  = "br";
+
+    public static final String INTAKE   = "in";
+    public static final String TRANSFER = "trans";
+
+    public static final String OUTTAKE_FRONT = "of";
+    public static final String OUTTAKE_BACK  = "ob";
+}

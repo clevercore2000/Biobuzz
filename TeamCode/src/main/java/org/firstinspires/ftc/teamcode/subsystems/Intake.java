@@ -24,7 +24,6 @@ public class Intake implements Subsystem {
     public void update() {
         motor.setPower(state == State.ON ? Constants.Intake.INTAKE_POWER : 0);
     }
-
     @Override
     public void stop() {
         state = State.OFF;

@@ -12,6 +12,10 @@ public class MecanumDrive implements Subsystem {
 
     private double forward, strafe, turn;
 
+    /** When true, the wheel powers below are used as-is instead of being mixed from forward/strafe/turn. */
+    private boolean rawWheelMode = false;
+    private double frontLeftPower, frontRightPower, backLeftPower, backRightPower;
+
     public MecanumDrive(HardwareMap hardwareMap) {
         frontLeft  = hardwareMap.get(DcMotor.class, HardwareNames.FRONT_LEFT);
         frontRight = hardwareMap.get(DcMotor.class, HardwareNames.FRONT_RIGHT);
@@ -27,25 +31,53 @@ public class MecanumDrive implements Subsystem {
         this.forward = forward;
         this.strafe = strafe;
         this.turn = turn;
+        rawWheelMode = false;
+    }
+
+    /**
+     * Testing only: set each wheel's power directly, skipping the mecanum mixing.
+     * Stays in effect until {@link #drive} is called.
+     */
+    public void setWheelPowers(double frontLeft, double frontRight, double backLeft, double backRight) {
+        frontLeftPower = frontLeft;
+        frontRightPower = frontRight;
+        backLeftPower = backLeft;
+        backRightPower = backRight;
+        rawWheelMode = true;
+    }
+
+    /** Encoder positions in ticks: front left, front right, back left, back right. */
+    public int[] getWheelPositions() {
+        return new int[] {
+                frontLeft.getCurrentPosition(), frontRight.getCurrentPosition(),
+                backLeft.getCurrentPosition(), backRight.getCurrentPosition()
+        };
     }
 
     @Override
     public void update() {
-        double frontLeftPower  = forward + strafe + turn;
-        double frontRightPower = forward - strafe - turn;
-        double backLeftPower   = forward - strafe + turn;
-        double backRightPower  = forward + strafe - turn;
+        if (!rawWheelMode) {
+            frontLeftPower  = forward + strafe + turn;
+            frontRightPower = forward - strafe - turn;
+            backLeftPower   = forward - strafe + turn;
+            backRightPower  = forward + strafe - turn;
 
-        double max = 1.0;
-        max = Math.max(max, Math.abs(frontLeftPower));
-        max = Math.max(max, Math.abs(frontRightPower));
-        max = Math.max(max, Math.abs(backLeftPower));
-        max = Math.max(max, Math.abs(backRightPower));
+            double max = 1.0;
+            max = Math.max(max, Math.abs(frontLeftPower));
+            max = Math.max(max, Math.abs(frontRightPower));
+            max = Math.max(max, Math.abs(backLeftPower));
+            max = Math.max(max, Math.abs(backRightPower));
 
-        frontLeft.setPower(frontLeftPower / max);
-        frontRight.setPower(frontRightPower / max);
-        backLeft.setPower(backLeftPower / max);
-        backRight.setPower(backRightPower / max);
+            frontLeftPower  /= max;
+            frontRightPower /= max;
+            backLeftPower   /= max;
+            backRightPower  /= max;
+        }
+
+        frontLeft.setPower(frontLeftPower);
+        frontRight.setPower(frontRightPower);
+        backLeft.setPower(backLeftPower);
+        backRight.setPower(backRightPower);
     }
 
     @Override
@@ -55,6 +87,12 @@ public class MecanumDrive implements Subsystem {
 
     @Override
     public void addTelemetry(Telemetry telemetry) {
-        telemetry.addData("Drive", "fwd %.2f  strafe %.2f  turn %.2f", forward, strafe, turn);
+        if (rawWheelMode) {
+            telemetry.addData("Drive", "raw wheel powers");
+        } else {
+            telemetry.addData("Drive", "fwd %.2f  strafe %.2f  turn %.2f", forward, strafe, turn);
+        }
+        telemetry.addData("  Wheel power", "FL %.2f  FR %.2f  BL %.2f  BR %.2f",
+                frontLeftPower, frontRightPower, backLeftPower, backRightPower);
     }
 }

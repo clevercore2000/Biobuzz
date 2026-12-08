@@ -11,7 +11,9 @@ public final class HardwareNames {
 
     public static final String INTAKE   = "in";
     public static final String TRANSFER = "trans";
+    public static final String TRANSFER_REAR = "rear";
 
     public static final String OUTTAKE_FRONT = "of";
     public static final String OUTTAKE_BACK  = "ob";
+    public static final String BLOCKER = "blk";
 }

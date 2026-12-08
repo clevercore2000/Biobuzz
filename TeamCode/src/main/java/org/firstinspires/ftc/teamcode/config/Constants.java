@@ -14,6 +14,9 @@ public final class Constants {
     @Config("Transfer")
     public static class Transfer {
         public static double TRANSFER_POWER = 1;
+
+        /** Power of the rear CR servo that pushes balls up. Its direction is set in Transfer. */
+        public static double REAR_SERVO_POWER = 1;
     }
 
     @Config("Outtake")
@@ -33,5 +36,9 @@ public final class Constants {
 
         /** Smallest non-zero power, so low targets still actually spin the rollers. */
         public static double MIN_POWER = 0.1;
+
+        /** Blocker servo positions (0..1). Tune live in Dashboard. */
+        public static double BLOCKER_OPEN = 0.85;
+        public static double BLOCKER_CLOSED = 0.95;
     }
 }

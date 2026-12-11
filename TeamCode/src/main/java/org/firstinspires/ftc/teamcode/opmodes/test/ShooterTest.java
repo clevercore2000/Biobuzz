@@ -25,7 +25,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  *   Sticks         drive, to reposition between shots
  *
  * Telemetry shows target vs. measured (encoder) RPM. In FTC Dashboard, graph
- * "front target", "front measured", "back target" and "back measured".
+ * "front target", "front measured", "back target" and "back measured"
+ * (also "front power", "back power" and "battery").
  *
  * When you find good values, copy them into config/Constants.java.
  */
@@ -92,11 +93,7 @@ public class ShooterTest extends LinearOpMode {
             telemetry.addLine();
 
             // Plain numbers so FTC Dashboard can graph them.
-            boolean on = robot.outtake.getState() == Outtake.State.ON;
-            telemetry.addData("front target", on ? frontRPM : 0);
-            telemetry.addData("front measured", robot.outtake.getFrontMeasuredRPM());
-            telemetry.addData("back target", on ? backRPM : 0);
-            telemetry.addData("back measured", robot.outtake.getBackMeasuredRPM());
+            robot.outtake.addGraphData(telemetry);
 
             robot.update(telemetry);
         }

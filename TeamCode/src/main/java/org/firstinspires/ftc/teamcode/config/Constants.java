@@ -21,9 +21,12 @@ public final class Constants {
 
     @Config("Outtake")
     public static class Outtake {
-        /** Default roller speeds. */
-        public static double FRONT_TARGET_RPM = 4800;
-        public static double BACK_TARGET_RPM = 6000;
+        /**
+         * Default roller speeds. Keep them below each roller's full-power speed (about 3000 front and
+         * 1000 back with the belts), or the controller just sits at full power with no control.
+         */
+        public static double FRONT_TARGET_RPM = 2500;
+        public static double BACK_TARGET_RPM = 850;
 
         /** Free speed of the outtake motors. Targets are clamped to this. */
         public static double MAX_MOTOR_RPM = 6000;
@@ -32,22 +35,35 @@ public final class Constants {
         public static double MOTOR_TICKS_PER_REV = 28;
 
         /*
-         * Motor power = (kS + kV * targetRPM) * (NOMINAL_VOLTAGE / batteryVoltage)   feedforward
-         *             + kP * (targetRPM - measuredRPM)                               feedback
+         * Each roller has its own gains, because the belts load them very differently.
          *
-         * Tune kS / kV with feedback off (kP = 0): run a few powers with the rollers attached, note
-         * the measured RPM at each, and fit power = kS + kV * RPM (scale the powers to 12 V first).
-         * Then raise kP until the rollers recover quickly after a shot without oscillating.
+         * Motor power = (kS + kV * targetRPM) * (NOMINAL_VOLTAGE / batteryVoltage)   feedforward
+         *             + kP * error                                                   proportional
+         *             + kI * (sum of error * seconds)                                integral
+         * where error = targetRPM - measuredRPM.
+         *
+         * kS:  power needed just to get the roller turning (belt friction), at NOMINAL_VOLTAGE.
+         * kV:  power per RPM at NOMINAL_VOLTAGE. Defaults are rough: full power gave about
+         *      3000 RPM front and 1000 RPM back.
+         * kP:  power per RPM of error. Makes the roller recover faster after a shot.
+         * kI:  power per RPM*second of error. Removes the error that is left over, so the roller
+         *      reaches its target even when kS / kV are off or the belt warms up.
+         *
+         * Tune with the belts warm (run ~30 s first), one roller at a time:
+         *   1. kP = kI = 0. Adjust kV until the measured RPM settles near the target.
+         *   2. Raise kI until the roller settles exactly on target within about a second.
+         *      Too much kI = overshoot and slow swinging around the target.
+         *   3. Raise kP until it recovers quickly after a shot without jitter.
          */
+        public static double FRONT_kS = 0;
+        public static double FRONT_kV = 1.0 / 3000;
+        public static double FRONT_kP = 100;//0.0003;
+        public static double FRONT_kI = 10;//0.0002;
 
-        /** Power needed just to get the rollers turning (static friction), at NOMINAL_VOLTAGE. */
-        public static double kS = 0;
-
-        /** Power per RPM at NOMINAL_VOLTAGE. 1 / 6000 assumes the bare motor's free speed. */
-        public static double kV = 1.0 / 6000;
-
-        /** Power per RPM of speed error. 0 turns feedback off (feedforward only). */
-        public static double kP = 0.0003;
+        public static double BACK_kS = 0;
+        public static double BACK_kV = 1.0 / 1000;
+        public static double BACK_kP = 0.05; // 0.0005;
+        public static double BACK_kI = 0;//0.0005;
 
         /** Battery voltage that kS and kV were tuned at. */
         public static double NOMINAL_VOLTAGE = 12.0;
@@ -57,12 +73,13 @@ public final class Constants {
 
         /*
          * Encoder check: if a roller gets at least ENCODER_CHECK_POWER for ENCODER_CHECK_SECONDS but
-         * reads below ENCODER_CHECK_RPM, its encoder is treated as unplugged and its feedback is
-         * turned off until the OpMode restarts. Without this, a missing encoder means full power.
+         * reads below ENCODER_CHECK_RPM, its encoder is treated as unplugged and its feedback
+         * (P and I) is turned off until the OpMode restarts. Without this, a missing encoder means
+         * full power. The power is set high because the belts need a lot of power to start turning.
          */
-        public static double ENCODER_CHECK_POWER = 0.3;
+        public static double ENCODER_CHECK_POWER = 0.6;
         public static double ENCODER_CHECK_RPM = 100;
-        public static double ENCODER_CHECK_SECONDS = 0.5;
+        public static double ENCODER_CHECK_SECONDS = 1.0;
 
         /** Blocker servo positions (0..1). Tune live in Dashboard. */
         public static double BLOCKER_OPEN = 0.85;

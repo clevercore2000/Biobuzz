@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.config;
 
-/** Device names as set in the Robot Controller configuration. */
 public final class HardwareNames {
     private HardwareNames() {}
 

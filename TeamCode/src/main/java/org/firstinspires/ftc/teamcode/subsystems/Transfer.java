@@ -8,11 +8,6 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.config.Constants;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
-
-/**
- * Transfer motor plus a continuous rotation servo at the rear that pushes balls up.
- * The motor and the rear servo are controlled independently.
- */
 public class Transfer implements Subsystem {
     public enum State { OFF, FORWARD, REVERSE }
 
@@ -29,8 +24,6 @@ public class Transfer implements Subsystem {
 
     public void setState(State state) { this.state = state; }
     public State getState() { return state; }
-
-    /** Rear servo: FORWARD pushes balls up. */
     public void setRearState(State rearState) { this.rearState = rearState; }
     public State getRearState() { return rearState; }
 

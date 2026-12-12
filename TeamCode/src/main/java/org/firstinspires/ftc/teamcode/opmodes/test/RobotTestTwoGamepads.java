@@ -8,6 +8,7 @@ import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Outtake;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 /**
@@ -22,6 +23,10 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  *   Square   (X)  shooter on / off (toggle)
  *   Triangle (Y)  blocker open / closed (toggle)
  *   Circle   (B)  transfer rear servo, while held
+ *
+ * Telemetry shows shooter target vs. measured RPM. In FTC Dashboard, graph
+ * "front target", "front measured", "back target" and "back measured"
+ * (also "front power", "back power" and "battery").
  */
 @TeleOp(name = "Test - Two Gamepads", group = "Test")
 public class RobotTestTwoGamepads extends LinearOpMode {
@@ -44,9 +49,27 @@ public class RobotTestTwoGamepads extends LinearOpMode {
             telemetry.addLine("GP2: Cross intake+transfer (hold) | Square shooter (toggle)");
             telemetry.addLine("     Triangle blocker (toggle) | Circle rear servo (hold)");
             telemetry.addLine();
+            addShooterTelemetry();
             robot.update(telemetry);
         }
         robot.stop();
+    }
+
+    /** Same shooter readout as "Test - Shooter", plus plain numbers for the Dashboard graph. */
+    private void addShooterTelemetry() {
+        boolean on = robot.outtake.getState() == Outtake.State.ON;
+        telemetry.addLine("=== SHOOTER ===");
+        telemetry.addData("Outtake", !on ? "OFF  (Square to start)"
+                : robot.outtake.isAtSpeed() ? "ON - AT SPEED" : "ON - spinning up");
+        telemetry.addData("Front RPM", "target %.0f | measured %.0f",
+                robot.outtake.getFrontTargetRPM(), robot.outtake.getFrontMeasuredRPM());
+        telemetry.addData("Back RPM", "target %.0f | measured %.0f",
+                robot.outtake.getBackTargetRPM(), robot.outtake.getBackMeasuredRPM());
+        telemetry.addLine();
+
+        // In FTC Dashboard, graph "front target" vs "front measured" and "back target" vs "back measured".
+        robot.outtake.addGraphData(telemetry);
+        telemetry.addLine();
     }
 
     private void handleChassis(Gamepad gp) {

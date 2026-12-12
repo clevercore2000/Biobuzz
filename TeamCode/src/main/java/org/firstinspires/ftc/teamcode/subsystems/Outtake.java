@@ -1,36 +1,42 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.VelocityController;
 import org.firstinspires.ftc.teamcode.config.Constants;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
+import java.util.List;
+
 /**
- * Two-roller outtake, commanded in RPM.
- * Open-loop feedforward only: the target RPM is converted to a motor power.
- * Encoder speed is read for telemetry only; it does not affect the motor power.
- * A blocker servo stops balls from reaching the rollers until it is opened.
+ * Two-roller outtake.
+ * Outside the controller everything is in RPM (targets, telemetry, tolerance).
+ * The controller only ever sees 0..1 values: RPM / MAX_MOTOR_RPM, converted in Roller.update().
  */
 public class Outtake implements Subsystem {
     public enum State { OFF, ON }
 
-    private final DcMotorEx front, back;
+    private final Roller front, back;
     private final Servo blocker;
+    private final List<VoltageSensor> voltageSensors;
+    private final ElapsedTime voltageTimer = new ElapsedTime();
+    private double batteryVoltage = Constants.Outtake.NOMINAL_VOLTAGE;
+
     private State state = State.OFF;
     private boolean blockerOpen = false;
 
-    /** Custom targets set from code; null means "use Constants" (live-tunable in Dashboard). */
-    private Double frontTargetOverride = null, backTargetOverride = null;
-    private double frontPower, backPower;
-    private double frontMeasuredRPM, backMeasuredRPM;
-
     public Outtake(HardwareMap hardwareMap) {
-        front = hardwareMap.get(DcMotorEx.class, HardwareNames.OUTTAKE_FRONT);
-        back  = hardwareMap.get(DcMotorEx.class, HardwareNames.OUTTAKE_BACK);
+        front = new Roller(hardwareMap.get(DcMotorEx.class, HardwareNames.OUTTAKE_FRONT));
+        back = new Roller(hardwareMap.get(DcMotorEx.class, HardwareNames.OUTTAKE_BACK));
         blocker = hardwareMap.get(Servo.class, HardwareNames.BLOCKER);
+        voltageSensors = hardwareMap.getAll(VoltageSensor.class);
+        batteryVoltage = readBatteryVoltage();
     }
 
     public void setState(State state) { this.state = state; }
@@ -44,64 +50,63 @@ public class Outtake implements Subsystem {
     public boolean isBlockerOpen() { return blockerOpen; }
     public void toggleBlocker() { blockerOpen = !blockerOpen; }
 
-    /** Override the default target speeds (e.g. for different shooting distances). */
-    public void setTargetRPM(double frontRPM, double backRPM) {
-        frontTargetOverride = clampRPM(frontRPM);
-        backTargetOverride = clampRPM(backRPM);
-    }
+    public double getFrontTargetRPM() { return clampRPM(Constants.Outtake.FRONT_TARGET_RPM); }
+    public double getBackTargetRPM() { return clampRPM(Constants.Outtake.BACK_TARGET_RPM); }
 
-    /** Go back to the target speeds from Constants (live-tunable in Dashboard). */
-    public void useDefaultTargetRPM() {
-        frontTargetOverride = null;
-        backTargetOverride = null;
-    }
+    public double getFrontMeasuredRPM() { return front.measuredRPM; }
+    public double getBackMeasuredRPM() { return back.measuredRPM; }
 
-    public double getFrontTargetRPM() {
-        return frontTargetOverride != null ? frontTargetOverride : Constants.Outtake.FRONT_TARGET_RPM;
+    /** True only after both rollers have stayed inside tolerance for AT_SPEED_HOLD_S. */
+    public boolean isAtSpeed() {
+        return state == State.ON && front.isAtSpeed() && back.isAtSpeed();
     }
-
-    public double getBackTargetRPM() {
-        return backTargetOverride != null ? backTargetOverride : Constants.Outtake.BACK_TARGET_RPM;
-    }
-
-    /** Measured roller speed from the encoders (0 if no encoder cable is connected). */
-    public double getFrontMeasuredRPM() { return frontMeasuredRPM; }
-    public double getBackMeasuredRPM()  { return backMeasuredRPM; }
 
     @Override
     public void update() {
-        frontMeasuredRPM = ticksPerSecondToRPM(front.getVelocity());
-        backMeasuredRPM  = ticksPerSecondToRPM(back.getVelocity());
-
-        if (state == State.OFF) {
-            frontPower = 0;
-            backPower = 0;
-        } else {
-            frontPower = rpmToPower(getFrontTargetRPM());
-            backPower  = rpmToPower(getBackTargetRPM());
+        if (voltageTimer.seconds() > 0.25) {
+            batteryVoltage = readBatteryVoltage();
+            voltageTimer.reset();
         }
-        front.setPower(frontPower);
-        back.setPower(backPower);
+        double voltageComp = Constants.Outtake.USE_VOLTAGE_COMP
+                ? Constants.Outtake.NOMINAL_VOLTAGE / batteryVoltage
+                : 1.0;
+
+        front.pid.setGains(Constants.Outtake.FRONT_kP, Constants.Outtake.FRONT_kI,
+                Constants.Outtake.FRONT_kS, Constants.Outtake.FRONT_kV);
+        back.pid.setGains(Constants.Outtake.BACK_kP, Constants.Outtake.BACK_kI,
+                Constants.Outtake.BACK_kS, Constants.Outtake.BACK_kV);
+        front.pid.setIMax(Constants.Outtake.I_MAX);
+        back.pid.setIMax(Constants.Outtake.I_MAX);
+        front.pid.setIZone(rpmTo01(Constants.Outtake.I_ZONE_RPM));
+        back.pid.setIZone(rpmTo01(Constants.Outtake.I_ZONE_RPM));
+
+        boolean on = state == State.ON;
+        front.update(on ? getFrontTargetRPM() : 0, voltageComp);
+        back.update(on ? getBackTargetRPM() : 0, voltageComp);
 
         blocker.setPosition(blockerOpen ? Constants.Outtake.BLOCKER_OPEN : Constants.Outtake.BLOCKER_CLOSED);
+    }
+
+    private double readBatteryVoltage() {
+        double lowest = Double.POSITIVE_INFINITY;
+        for (VoltageSensor sensor : voltageSensors) {
+            double v = sensor.getVoltage();
+            if (v > 0) lowest = Math.min(lowest, v);
+        }
+        return Double.isInfinite(lowest) ? Constants.Outtake.NOMINAL_VOLTAGE : lowest;
     }
 
     private static double clampRPM(double rpm) {
         return Math.max(0, Math.min(rpm, Constants.Outtake.MAX_MOTOR_RPM));
     }
 
-    private static double ticksPerSecondToRPM(double ticksPerSecond) {
-        return ticksPerSecond / Constants.Outtake.MOTOR_TICKS_PER_REV * 60.0;
+    private static double ticksPerSecondToRPM(double tps) {
+        return tps / Constants.Outtake.MOTOR_TICKS_PER_REV * 60.0;
     }
 
-    private static double rpmToPower(double rpm) {
-        double targetTPS = (clampRPM(rpm) / 60.0) * Constants.Outtake.MOTOR_TICKS_PER_REV;
-        double power = targetTPS * Constants.Outtake.VELOCITY_FF;
-        power = Math.max(0, Math.min(power, 1.0));
-        if (power > 0 && power < Constants.Outtake.MIN_POWER) {
-            power = Constants.Outtake.MIN_POWER;
-        }
-        return power;
+    /** The ONLY place where RPM becomes a 0..1 controller value. */
+    private static double rpmTo01(double rpm) {
+        return rpm / Constants.Outtake.MAX_MOTOR_RPM;
     }
 
     @Override
@@ -112,10 +117,57 @@ public class Outtake implements Subsystem {
 
     @Override
     public void addTelemetry(Telemetry telemetry) {
-        telemetry.addData("Outtake", state);
-        telemetry.addData("  Target RPM", "front %.0f  back %.0f", getFrontTargetRPM(), getBackTargetRPM());
-        telemetry.addData("  Measured RPM", "front %.0f  back %.0f", frontMeasuredRPM, backMeasuredRPM);
-        telemetry.addData("  Motor Power", "front %.2f  back %.2f", frontPower, backPower);
-        telemetry.addData("  Blocker", blockerOpen ? "OPEN" : "CLOSED");
+        telemetry.addData("Outtake", isAtSpeed() ? "ON (at speed)" : state.toString());
+        telemetry.addData(" Target RPM", "front %.0f back %.0f", front.targetRPM, back.targetRPM);
+        telemetry.addData(" Measured RPM", "front %.0f back %.0f", front.measuredRPM, back.measuredRPM);
+        telemetry.addData(" Motor Power", "front %.2f back %.2f", front.power, back.power);
+        telemetry.addData(" Battery", "%.2f V", batteryVoltage);
+        telemetry.addData(" Blocker", blockerOpen ? "OPEN" : "CLOSED");
+    }
+
+    public void addGraphData(Telemetry telemetry) {
+        telemetry.addData("front target", front.targetRPM);
+        telemetry.addData("front measured", front.measuredRPM);
+        telemetry.addData("front power x1000", front.power * 1000);
+        telemetry.addData("front ff", front.pid.getFFTerm());
+        telemetry.addData("front p", front.pid.getPTerm());
+        telemetry.addData("front i", front.pid.getITerm());
+        telemetry.addData("back target", back.targetRPM);
+        telemetry.addData("back measured", back.measuredRPM);
+        telemetry.addData("back power x1000", back.power * 1000);
+        telemetry.addData("back ff", back.pid.getFFTerm());
+        telemetry.addData("back p", back.pid.getPTerm());
+        telemetry.addData("back i", back.pid.getITerm());
+        telemetry.addData("battery", batteryVoltage);
+    }
+
+    private static class Roller {
+        final VelocityController pid = new VelocityController(0, 0, 0, 0);
+        private final DcMotorEx motor;
+        private final ElapsedTime inToleranceTimer = new ElapsedTime();
+        private boolean inTolerance = false;
+        double measuredRPM, targetRPM, power;
+
+        Roller(DcMotorEx motor) {
+            this.motor = motor;
+            motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+        }
+
+        void update(double targetRPM, double voltageComp) {
+            this.targetRPM = targetRPM;
+            measuredRPM = Math.abs(ticksPerSecondToRPM(motor.getVelocity()));
+            power = pid.calculate(rpmTo01(targetRPM), rpmTo01(measuredRPM), voltageComp);
+            motor.setPower(power);
+
+            boolean nowInTolerance = targetRPM > 0
+                    && Math.abs(targetRPM - measuredRPM) <= Constants.Outtake.AT_SPEED_TOLERANCE_RPM;
+            if (nowInTolerance && !inTolerance) inToleranceTimer.reset();
+            inTolerance = nowInTolerance;
+        }
+
+        boolean isAtSpeed() {
+            return inTolerance && inToleranceTimer.seconds() >= Constants.Outtake.AT_SPEED_HOLD_S;
+        }
     }
 }

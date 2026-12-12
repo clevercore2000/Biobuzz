@@ -23,7 +23,6 @@ public class Robot {
     private final List<Subsystem> subsystems;
 
     public Robot(HardwareMap hardwareMap) {
-        // Read all sensors/encoders on a hub in one transaction per loop.
         for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.AUTO);
         }
@@ -36,7 +35,6 @@ public class Robot {
         subsystems = Arrays.asList(drive, intake, transfer, outtake);
     }
 
-    /** Apply every subsystem's state to the hardware and publish telemetry. Call once per loop. */
     public void update(Telemetry telemetry) {
         for (Subsystem subsystem : subsystems) {
             subsystem.update();
@@ -45,7 +43,6 @@ public class Robot {
         telemetry.update();
     }
 
-    /** Put every subsystem in its idle state and write it to the hardware. */
     public void stop() {
         for (Subsystem subsystem : subsystems) {
             subsystem.stop();

@@ -2,7 +2,6 @@ package org.firstinspires.ftc.teamcode.config;
 
 import com.acmerobotics.dashboard.config.Config;
 
-/** Tunable values, editable live from FTC Dashboard. */
 public final class Constants {
     private Constants() {}
 
@@ -14,28 +13,50 @@ public final class Constants {
     @Config("Transfer")
     public static class Transfer {
         public static double TRANSFER_POWER = 1;
-
-        /** Power of the rear CR servo that pushes balls up. Its direction is set in Transfer. */
         public static double REAR_SERVO_POWER = 1;
     }
 
     @Config("Outtake")
     public static class Outtake {
-        /** Default roller speeds. 4800 / 6000 give the old 0.8 / 1.0 powers with the values below. */
-        public static double FRONT_TARGET_RPM = 4800;
-        public static double BACK_TARGET_RPM = 6000;
+        /** Targets in RPM (easy to read). Converted to 0..1 only inside Outtake.Roller.update(). */
+        public static double FRONT_TARGET_RPM = 2500;
+        public static double BACK_TARGET_RPM = 850;
 
-        /** Free speed of the outtake motors. Targets are clamped to this. */
+        /** 1.0 in controller units = this many RPM. Used ONLY for the RPM -> 0..1 conversion. */
         public static double MAX_MOTOR_RPM = 6000;
-
-        /** Encoder ticks per output revolution: 28 for a bare goBILDA/REV motor. */
         public static double MOTOR_TICKS_PER_REV = 28;
 
-        /** Power per tick/second. 1 / (MAX_MOTOR_RPM / 60 * MOTOR_TICKS_PER_REV). */
-        public static double VELOCITY_FF = 1.0 / 2800;
+        /*
+         * ALL GAINS BELOW ARE IN 0..1 UNITS (target and measured are RPM / MAX_MOTOR_RPM).
+         * kS = constant power to overcome friction.
+         * kV = 1 means "base power = target / 6000".
+         * kP = 2 means an error of 0.05 (300 RPM) adds 0.1 power.
+         */
+        public static double FRONT_kS = 0.15;
+        public static double FRONT_kV = 1.45;
+        public static double FRONT_kP = 7;
+        public static double FRONT_kI = 1.2;
 
-        /** Smallest non-zero power, so low targets still actually spin the rollers. */
-        public static double MIN_POWER = 0.1;
+        /** Tuned 12/12/2026: 800-3000 RPM all settle within ~50 RPM. kP 5 oscillates. */
+        public static double BACK_kS = 0.2;
+        public static double BACK_kV = 1.25;
+        public static double BACK_kP = 3.0;
+        public static double BACK_kI = 1.2;
+
+        /** Max power the I term may add. */
+        public static double I_MAX = 0.15;
+        /** I only integrates when within this many RPM of target (prevents spin-up overshoot). */
+        public static double I_ZONE_RPM = 200;
+
+        /** Scales kS and kV by NOMINAL_VOLTAGE / battery so speed holds as the battery drains. */
+        public static boolean USE_VOLTAGE_COMP = true;
+        /** Battery voltage that kS and kV were tuned at (back gains were tuned at ~11.2 V). */
+        public static double NOMINAL_VOLTAGE = 11.2;
+
+        /** Rollers count as "at speed" when within this many RPM of the target... */
+        public static double AT_SPEED_TOLERANCE_RPM = 100;
+        /** ...continuously for this long. */
+        public static double AT_SPEED_HOLD_S = 0.1;
 
         /** Blocker servo positions (0..1). Tune live in Dashboard. */
         public static double BLOCKER_OPEN = 0.85;

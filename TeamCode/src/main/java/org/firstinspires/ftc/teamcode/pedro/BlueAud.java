@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.pedro.Constants;   // your Pedro Pathing 3 Constants (change the package if yours is elsewhere)
 /** Blue alliance AUTO for Blue audience, drawn in the BIOBUZZ simulator with "Draw a path" (Pedro Pathing 3 + Ivy). */
-@Autonomous(name = "Drawn Auto – Blue", group = "BIOBUZZ")
+@Autonomous(name = "BlueAud", group = "BIOBUZZ")
 public class BlueAud extends OpMode {
     private Follower follower;
     @Override public void init() {

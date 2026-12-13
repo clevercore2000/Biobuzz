@@ -15,7 +15,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
 /** Blue alliance AUTO for Blue rear, drawn in the BIOBUZZ simulator with "Draw a path" (Pedro Pathing 3 + Ivy). */
-@Autonomous(name = "Drawn Auto – Blue", group = "BIOBUZZ")
+@Autonomous(name = "BlueRear", group = "BIOBUZZ")
 public class BlueRear extends OpMode {
     private Follower follower;
     @Override public void init() {
@@ -64,21 +64,29 @@ public class BlueRear extends OpMode {
     }
 
     // What the robot does at the drawn points. The names are the ones in your robot configuration (Driver Hub) – change them here or in the simulator.
-    private static final String DRAWN_INTAKE = "intake";
-    private static final String DRAWN_TRANSFER = "transfer";
-    private static final String DRAWN_FLYWHEEL = "flywheel";
+    private static final String DRAWN_INTAKE = "in";
+    private static final String DRAWN_TRANSFER = "trans";
+    private static final String DRAWN_FRONTOUTTAKE = "of";
+    private static final String DRAWN_REAROUTTAKE = "ob";
     private void intakeOnDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_INTAKE).setPower(1.0); }
     private void intakeOffDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_INTAKE).setPower(0); }
     private static final double DRAWN_FLYWHEEL_TICKS_PER_REV = 28;   // encoder ticks per flywheel turn
     private static final double DRAWN_FLY_P = 10, DRAWN_FLY_I = 3, DRAWN_FLY_D = 0, DRAWN_FLY_F = 11.7;   // velocity PIDF (robot card → PID tuning)
     /** Spin the flywheel at this many RPM: the motor's own velocity PIDF holds the speed. */
     private void flywheelOnDrawn(double rpm) {
-        DcMotorEx m = hardwareMap.get(DcMotorEx.class, DRAWN_FLYWHEEL);
-        m.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        m.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
-        m.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);   // ticks per second
+        DcMotorEx m1 = hardwareMap.get(DcMotorEx.class, DRAWN_FRONTOUTTAKE);
+        DcMotorEx m2 = hardwareMap.get(DcMotorEx.class, DRAWN_REAROUTTAKE);
+        m1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        m1.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
+        m1.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);   // ticks per second
+        m2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        m2.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
+        m2.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);
     }
-    private void flywheelStopDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_FLYWHEEL).setVelocity(0); }
+    private void flywheelStopDrawn() {
+        hardwareMap.get(DcMotorEx.class, DRAWN_FRONTOUTTAKE).setVelocity(0);
+        hardwareMap.get(DcMotorEx.class, DRAWN_REAROUTTAKE).setVelocity(0);
+    }
     private void transferRunDrawn(double power) { hardwareMap.get(DcMotorEx.class, DRAWN_TRANSFER).setPower(power); }
     private void transferStopDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_TRANSFER).setPower(0); }
     // Launch all: run the transfer into the spinning flywheel for DRAWN_LAUNCH_MS (turn the flywheel on before this point)

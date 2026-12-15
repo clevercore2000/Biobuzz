@@ -997,7 +997,7 @@ class StrafeBraking extends TuningOpMode<List<Double>> {
     public double MAX_BRAKE_TIME = 7.0;
     public  int trials = 5;
     public double maxPower = 1;
-    public double minPower = 0.3;
+    public double minPower = 0.65;
     public double bias = 1.5;
     public double brakingPower = 0.001;
     public double distance;

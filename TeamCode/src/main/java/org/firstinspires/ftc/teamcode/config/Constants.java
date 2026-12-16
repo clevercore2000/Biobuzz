@@ -20,7 +20,7 @@ public final class Constants {
     public static class Outtake {
         /** Targets in RPM (easy to read). Converted to 0..1 only inside Outtake.Roller.update(). */
         public static double FRONT_TARGET_RPM = 2500;
-        public static double BACK_TARGET_RPM = 850;
+        public static double BACK_TARGET_RPM = 1750;
 
         /** 1.0 in controller units = this many RPM. Used ONLY for the RPM -> 0..1 conversion. */
         public static double MAX_MOTOR_RPM = 6000;
@@ -38,10 +38,10 @@ public final class Constants {
         public static double FRONT_kI = 1.2;
 
         /** Tuned 12/12/2026: 800-3000 RPM all settle within ~50 RPM. kP 5 oscillates. */
-        public static double BACK_kS = 0.2;
-        public static double BACK_kV = 1.25;
-        public static double BACK_kP = 3.0;
-        public static double BACK_kI = 1.2;
+        public static double BACK_kS = 0;
+        public static double BACK_kV = 1.67;
+        public static double BACK_kP = 1.2;
+        public static double BACK_kI = 0.2;
 
         /** Max power the I term may add. */
         public static double I_MAX = 0.15;
@@ -51,7 +51,7 @@ public final class Constants {
         /** Scales kS and kV by NOMINAL_VOLTAGE / battery so speed holds as the battery drains. */
         public static boolean USE_VOLTAGE_COMP = true;
         /** Battery voltage that kS and kV were tuned at (back gains were tuned at ~11.2 V). */
-        public static double NOMINAL_VOLTAGE = 11.2;
+        public static double NOMINAL_VOLTAGE = 12;
 
         /** Rollers count as "at speed" when within this many RPM of the target... */
         public static double AT_SPEED_TOLERANCE_RPM = 100;

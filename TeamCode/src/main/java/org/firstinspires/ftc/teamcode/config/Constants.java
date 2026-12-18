@@ -5,6 +5,17 @@ import com.acmerobotics.dashboard.config.Config;
 public final class Constants {
     private Constants() {}
 
+    /** Chassis acceleration limits, in power per second (3 = 0 to full power in 1/3 s). */
+    @Config("Drive")
+    public static class Drive {
+        /** Driver control: speeding up. */
+        public static double ACCEL = 3;
+        /** Driver control: slowing down or reversing. */
+        public static double DECEL = 6;
+        /** Pedro paths and holds: speeding up. Too low delays path corrections and makes holds wobble. */
+        public static double AUTO_ACCEL = 5;
+    }
+
     @Config("Intake")
     public static class Intake {
         public static double INTAKE_POWER = 1;

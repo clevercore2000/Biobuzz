@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.pedro;
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
+import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.drivetrain.Drivetrain;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.FollowerLog;
@@ -18,6 +19,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.DriveLimiter;
+import org.firstinspires.ftc.teamcode.config.Constants.Drive;
 import org.firstinspires.ftc.teamcode.pedro.procedures.MecanumTuner;
 
 public class Constants {
@@ -67,11 +70,37 @@ public class Constants {
                 c.maxAchievableStrafeVelocity.set(46.455860436121654);
                 c.naturalForwardDeceleration.set(42.29866851447241);
                 c.naturalStrafeDeceleration.set(77.52407958576642);
+
+                // in/s^2. Don't use maxAccelerationConstraint: it only asks for (current speed + accel * loop time),
+                // which from standstill is too little power to move. Drive.AUTO_ACCEL limits acceleration instead.
+                c.maxDecelerationConstraint.set(90.0);
             }
     );
 
     public static Follower create(HardwareMap h) {
-        return new Follower(new PinpointLocalizer(h, localizerConfig), new Mecanum(h, drivetrainConfig), new Foresight(foresightConfig));
+        return new Follower(new PinpointLocalizer(h, localizerConfig), limitedMecanum(h), new Foresight(foresightConfig));
         //return null;
+    }
+
+    /** Mecanum with acceleration limiting. The tuners use the plain Mecanum, so they measure the real robot. */
+    private static Mecanum limitedMecanum(HardwareMap h) {
+        return new Mecanum(h, drivetrainConfig) {
+            private final DriveLimiter limiter = new DriveLimiter();
+
+            @Override
+            public void drive(DrivePowers powers, boolean manual) {
+                // In auto, cutting power is effectively unlimited (1e6): late braking would overshoot the path.
+                limiter.limit(powers.forward(), powers.strafe(), powers.turn(),
+                        manual ? Drive.ACCEL : Drive.AUTO_ACCEL,
+                        manual ? Drive.DECEL : 1e6);
+                super.drive(new DrivePowers(limiter.forward(), limiter.strafe(), limiter.turn()), manual);
+            }
+
+            @Override
+            public void stop(boolean brake) {
+                limiter.reset();
+                super.stop(brake);
+            }
+        };
     }
 }

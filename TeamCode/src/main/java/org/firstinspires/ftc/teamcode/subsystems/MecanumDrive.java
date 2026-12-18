@@ -5,11 +5,14 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.DriveLimiter;
+import org.firstinspires.ftc.teamcode.config.Constants;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
 public class MecanumDrive implements Subsystem {
     private final DcMotor frontLeft, frontRight, backLeft, backRight;
 
+    private final DriveLimiter limiter = new DriveLimiter();
     private double forward, strafe, turn;
     private double frontLeftPower, frontRightPower, backLeftPower, backRightPower;
 
@@ -31,10 +34,13 @@ public class MecanumDrive implements Subsystem {
 
     @Override
     public void update() {
-        frontLeftPower  = forward + strafe + turn;
-        frontRightPower = forward - strafe - turn;
-        backLeftPower   = forward - strafe + turn;
-        backRightPower  = forward + strafe - turn;
+        limiter.limit(forward, strafe, turn, Constants.Drive.ACCEL, Constants.Drive.DECEL);
+        double f = limiter.forward(), s = limiter.strafe(), t = limiter.turn();
+
+        frontLeftPower  = f + s + t;
+        frontRightPower = f - s - t;
+        backLeftPower   = f - s + t;
+        backRightPower  = f + s - t;
 
         double max = 1.0;
         max = Math.max(max, Math.abs(frontLeftPower));
@@ -56,6 +62,7 @@ public class MecanumDrive implements Subsystem {
     @Override
     public void stop() {
         drive(0, 0, 0);
+        limiter.reset(); // cut power now: Robot.stop() only updates once
     }
 
     @Override

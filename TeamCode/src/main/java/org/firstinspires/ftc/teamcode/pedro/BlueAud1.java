@@ -44,37 +44,23 @@ public class BlueAud1 extends OpMode {
     // Pedro coordinates in inches (0–144), headings in degrees. These are exact field spots for this alliance.
     private final PoseFactory drawnDeg = PoseFactory.degrees();
     private final Pose drawn0 = drawnDeg.of(83.5, 8.8, 90.0);   // where the AUTO above ends
-    private final Pose drawn1 = drawnDeg.of(82.5, 133.0, -90.0);
-    private final Pose drawn2 = drawnDeg.of(82.5, 126.5, 0.0);
-    private final Pose drawn3 = drawnDeg.of(125.0, 134.0, 0.7);
-    private final Pose drawn4 = drawnDeg.of(133.5, 134.5, 3.4);
-    private final Pose drawn5 = drawnDeg.of(130.5, 26.0, 3.4);
-    private final Pose drawn6 = drawnDeg.of(134.0, 26.0, 0.0);
-    private final Pose drawn3c = drawnDeg.of(105.8, 133.8, 0);   // bends the line into drawn3
-    private final Pose drawn5c = drawnDeg.of(93.8, 107.5, 0);   // bends the line into drawn5
+    private final Pose drawn1 = drawnDeg.of(132.0, 36.5, -2.1);
+    private final Pose drawn2 = drawnDeg.of(133.0, 24.5, -2.1);
+    private final Pose drawn1c = drawnDeg.of(104.9, 37.5, 0);   // bends the line into drawn1
 
     /** The drawn path: each drive, then what the robot does at that point. */
     private Command drawnPath() {
         return sequential(
                // instant(() -> limelightOnDrawn(0)),
-                //waitUntil(() -> drawnCheckHive(1.0)),
-                follow(follower, line(drawn0, drawn1).linear(drawn0, drawn1)),
-                instant(() -> flywheelOnDrawn(2400)),
-                waitMs(1500),
+               // waitUntil(() -> drawnCheckHive(1.0)),
+                instant(() -> flywheelOnDrawn(2500)),
                 instant(() -> launchAllDrawn()),
                 waitUntil(() -> doneLaunchingDrawn()),
-                follow(follower, line(drawn1, drawn2).linear(drawn1, drawn2)),
-                instant(() -> flywheelStopDrawn()),
                 instant(() -> intakeOnDrawn()),
-                instant(() -> transferRunDrawn(1.00)),
-                follow(follower, curve(drawn2, drawn3c, drawn3).tangent()),
-                waitMs(500),
-                follow(follower, line(drawn3, drawn4).tangent()),
-                waitMs(500),
                 instant(() -> transferStopDrawn()),
-                instant(() -> intakeOffDrawn()),
-                follow(follower, path(curve(drawn4, drawn5c, drawn5).constant(drawn4),
-                        line(drawn5, drawn6).tangent())),
+                follow(follower, curve(drawn0, drawn1c, drawn1).tangent()),
+                waitMs(800),
+                follow(follower, line(drawn1, drawn2).constant(drawn1)),
                 instant(() -> intakeOffDrawn()),
                 instant(() -> transferStopDrawn()));
     }
@@ -94,16 +80,16 @@ public class BlueAud1 extends OpMode {
         DcMotorEx m1 = hardwareMap.get(DcMotorEx.class, DRAWN_FRONTOUTTAKE);
         m1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         m1.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
-        m1.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);   // ticks per second
-
+        m1.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);
         DcMotorEx m2 = hardwareMap.get(DcMotorEx.class, DRAWN_REAROUTTAKE);
         m2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
         m2.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
         m2.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);
+        // ticks per second
     }
     private void flywheelStopDrawn() {
-        hardwareMap.get(DcMotorEx.class, DRAWN_FRONTOUTTAKE).setVelocity(0);
         hardwareMap.get(DcMotorEx.class, DRAWN_REAROUTTAKE).setVelocity(0);
+        hardwareMap.get(DcMotorEx.class, DRAWN_FRONTOUTTAKE).setVelocity(0);
     }
     private void transferRunDrawn(double power) { hardwareMap.get(DcMotorEx.class, DRAWN_TRANSFER).setPower(power); }
     private void transferStopDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_TRANSFER).setPower(0); }

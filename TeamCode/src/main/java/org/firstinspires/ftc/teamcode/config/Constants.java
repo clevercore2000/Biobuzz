@@ -61,5 +61,8 @@ public final class Constants {
         /** Blocker servo positions (0..1). Tune live in Dashboard. */
         public static double BLOCKER_OPEN = 0.85;
         public static double BLOCKER_CLOSED = 0.95;
+
+        /** Shoot sequence: how long the blocker stays open with intake + transfer feeding. */
+        public static double FEED_TIME_S = 1.5;
     }
 }

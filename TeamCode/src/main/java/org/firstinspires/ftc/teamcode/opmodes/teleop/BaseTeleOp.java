@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.sequences.ShootSequence;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
@@ -15,6 +16,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  */
 public abstract class BaseTeleOp extends LinearOpMode {
     protected Robot robot;
+    protected ShootSequence shootSequence;
 
     /** The gamepad that controls intake, transfer and outtake. */
     protected abstract Gamepad operator();
@@ -23,11 +25,14 @@ public abstract class BaseTeleOp extends LinearOpMode {
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
         robot = new Robot(hardwareMap);
+        shootSequence = new ShootSequence(robot);
 
         waitForStart();
         while (opModeIsActive()) {
             handleDriver(gamepad1);
             handleOperator(operator());
+            shootSequence.update();
+            shootSequence.addTelemetry(telemetry);
             robot.update(telemetry);
         }
         robot.stop();
@@ -38,14 +43,20 @@ public abstract class BaseTeleOp extends LinearOpMode {
     }
 
     protected void handleOperator(Gamepad gp) {
-        // A: intake + transfer (feed), Y: intake only, B: reverse transfer
-        robot.intake.setState(gp.a || gp.y ? Intake.State.ON : Intake.State.OFF);
+        // Square: start spinning up the shooter (press again to cancel)
+        // Triangle: once at speed, open blocker + feed for FEED_TIME_S, then everything stops
+        if (gp.squareWasPressed()) {
+            if (shootSequence.isActive()) shootSequence.cancel();
+            else shootSequence.prepare();
+        }
+        if (gp.triangleWasPressed()) shootSequence.shoot();
 
-        if (gp.b)      robot.transfer.setState(Transfer.State.REVERSE);
-        else if (gp.a) robot.transfer.setState(Transfer.State.FORWARD);
-        else           robot.transfer.setState(Transfer.State.OFF);
+        // While the sequence is feeding it owns the intake and transfer.
+        if (shootSequence.isFeeding()) return;
 
-        // X: toggle outtake
-        if (gp.xWasPressed()) robot.outtake.toggle();
+        // Cross (held): intake + transfer + rear servo, same as "Test - One Gamepad"
+        robot.intake.setState(gp.cross ? Intake.State.ON : Intake.State.OFF);
+        robot.transfer.setState(gp.cross ? Transfer.State.FORWARD : Transfer.State.OFF);
+        robot.transfer.setRearState(gp.cross ? Transfer.State.FORWARD : Transfer.State.OFF);
     }
 }

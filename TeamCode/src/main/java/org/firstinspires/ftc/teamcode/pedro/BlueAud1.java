@@ -19,10 +19,10 @@ import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import java.util.List;
 import java.util.ArrayList;
-import org.firstinspires.ftc.teamcode.pedro.Constants;   // your Pedro Pathing 3 Constants (change the package if yours is elsewhere)
+
 /** Blue alliance AUTO for Blue audience, drawn in the BIOBUZZ simulator with "Draw a path" (Pedro Pathing 3 + Ivy). */
-@Autonomous(name = "BlueAud", group = "BIOBUZZ")
-public class BlueAud extends OpMode {
+@Autonomous(name = "BlueAud1", group = "BIOBUZZ")
+public class BlueAud1 extends OpMode {
     private Follower follower;
     @Override public void init() {
         Scheduler.reset();
@@ -48,7 +48,7 @@ public class BlueAud extends OpMode {
     private final Pose drawn2 = drawnDeg.of(82.5, 126.5, 0.0);
     private final Pose drawn3 = drawnDeg.of(125.0, 134.0, 0.7);
     private final Pose drawn4 = drawnDeg.of(133.5, 134.5, 3.4);
-    private final Pose drawn5 = drawnDeg.of(130.5, 26.0, -65.7);
+    private final Pose drawn5 = drawnDeg.of(130.5, 26.0, 3.4);
     private final Pose drawn6 = drawnDeg.of(134.0, 26.0, 0.0);
     private final Pose drawn3c = drawnDeg.of(105.8, 133.8, 0);   // bends the line into drawn3
     private final Pose drawn5c = drawnDeg.of(93.8, 107.5, 0);   // bends the line into drawn5
@@ -56,8 +56,8 @@ public class BlueAud extends OpMode {
     /** The drawn path: each drive, then what the robot does at that point. */
     private Command drawnPath() {
         return sequential(
-                instant(() -> limelightOnDrawn(0)),
-                waitUntil(() -> drawnCheckHive(1.0)),
+               // instant(() -> limelightOnDrawn(0)),
+                //waitUntil(() -> drawnCheckHive(1.0)),
                 follow(follower, line(drawn0, drawn1).linear(drawn0, drawn1)),
                 instant(() -> flywheelOnDrawn(2400)),
                 waitMs(1500),
@@ -71,16 +71,19 @@ public class BlueAud extends OpMode {
                 waitMs(500),
                 follow(follower, line(drawn3, drawn4).tangent()),
                 waitMs(500),
-                follow(follower, path(curve(drawn4, drawn5c, drawn5).tangent(),
+                instant(() -> transferStopDrawn()),
+                instant(() -> intakeOffDrawn()),
+                follow(follower, path(curve(drawn4, drawn5c, drawn5).constant(drawn4),
                         line(drawn5, drawn6).tangent())),
                 instant(() -> intakeOffDrawn()),
                 instant(() -> transferStopDrawn()));
     }
 
     // What the robot does at the drawn points. The names are the ones in your robot configuration (Driver Hub) – change them here or in the simulator.
-    private static final String DRAWN_INTAKE = "intake";
-    private static final String DRAWN_TRANSFER = "transfer";
-    private static final String DRAWN_FLYWHEEL = "flywheel";
+    private static final String DRAWN_INTAKE = "in";
+    private static final String DRAWN_TRANSFER = "trans";
+    private static final String DRAWN_FRONTOUTTAKE = "of";
+    private static final String DRAWN_REAROUTTAKE = "ob";
     private static final String DRAWN_LIMELIGHT = "lm";
     private void intakeOnDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_INTAKE).setPower(1.0); }
     private void intakeOffDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_INTAKE).setPower(0); }
@@ -88,12 +91,20 @@ public class BlueAud extends OpMode {
     private static final double DRAWN_FLY_P = 10, DRAWN_FLY_I = 3, DRAWN_FLY_D = 0, DRAWN_FLY_F = 11.7;   // velocity PIDF (robot card → PID tuning)
     /** Spin the flywheel at this many RPM: the motor's own velocity PIDF holds the speed. */
     private void flywheelOnDrawn(double rpm) {
-        DcMotorEx m = hardwareMap.get(DcMotorEx.class, DRAWN_FLYWHEEL);
-        m.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        m.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
-        m.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);   // ticks per second
+        DcMotorEx m1 = hardwareMap.get(DcMotorEx.class, DRAWN_FRONTOUTTAKE);
+        m1.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        m1.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
+        m1.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);   // ticks per second
+
+        DcMotorEx m2 = hardwareMap.get(DcMotorEx.class, DRAWN_REAROUTTAKE);
+        m2.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        m2.setVelocityPIDFCoefficients(DRAWN_FLY_P, DRAWN_FLY_I, DRAWN_FLY_D, DRAWN_FLY_F);
+        m2.setVelocity(rpm * DRAWN_FLYWHEEL_TICKS_PER_REV / 60.0);
     }
-    private void flywheelStopDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_FLYWHEEL).setVelocity(0); }
+    private void flywheelStopDrawn() {
+        hardwareMap.get(DcMotorEx.class, DRAWN_FRONTOUTTAKE).setVelocity(0);
+        hardwareMap.get(DcMotorEx.class, DRAWN_REAROUTTAKE).setVelocity(0);
+    }
     private void transferRunDrawn(double power) { hardwareMap.get(DcMotorEx.class, DRAWN_TRANSFER).setPower(power); }
     private void transferStopDrawn() { hardwareMap.get(DcMotorEx.class, DRAWN_TRANSFER).setPower(0); }
     // Launch all: run the transfer into the spinning flywheel for DRAWN_LAUNCH_MS (turn the flywheel on before this point)

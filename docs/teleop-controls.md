@@ -40,17 +40,17 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 
 1. The operator presses **Square** (Prepare) on the way to the hive. The shooter spins up.
 2. Within the margin of a shoot spot, the robot parks itself and holds there. Further away, the driver keeps driving and the robot takes over on entering the margin.
-3. The operator presses **Triangle** (Fire). The sticks are ignored until the shot is over. If Prepare has finished, feeding starts right away; if not, the robot remembers the press and fires when it has. Feeding runs for 1.5 s, then everything stops.
+3. The operator presses **Triangle** (Fire). The sticks are ignored until the shot is over. If Prepare has finished, feeding starts right away; if not, the robot remembers the press and fires when it has. Feeding runs for `FEED_TIME_S`, then everything stops.
 
 - **Driver wants control back** before Triangle: let go of the sticks, then push one clearly (more than halfway). A light touch doesn't interrupt parking.
 - **Park again** after the driver took over: Square.
 - **Abort:** Square. After a takeover the first press parks again, the second aborts.
 - **Not parking?** The "Parking" line on the Driver Station says why, and how far the spot is.
 - **Fire never spins up or parks.** Without Prepare it only buzzes. If the robot isn't parking (outside the margin, or the driver took control back), it holds where it is and fires from there.
-- **No shot after 5 s:** the sticks unlock and the shooter keeps spinning. Press Triangle to try again.
+- **No shot within the timeout** (`Outtake` `SHOOT_TIMEOUT_S`, counted from Triangle): the sticks unlock and the shooter keeps spinning. Press Triangle to try again.
 - **Robot parks in the wrong place:** its position has drifted. Press Options to switch the assist off, or stand on a spot and press Share.
 
-Spots: the start pose and its mirror on the other side of the hive. Blue (83.5, 8.8) and (83.5, 135.2); red is the same at x = 60.5 (inches, Pedro coordinates). The robot parks within 48 in of the spot in its half.
+Spots: the start pose and its mirror on the other side of the hive. Blue (83.5, 8.8) and (83.5, 135.2); red is the same at x = 60.5 (inches, Pedro coordinates). The robot parks when it is within the margin of the spot in its half (Dashboard `ShootSpot`).
 
 **The robot drives there in a straight line and doesn't see the hive or other robots.** Make sure the way is clear.
 
@@ -79,6 +79,7 @@ Dashboard changes are lost on restart: copy good values into `config/Constants.j
 |---|---|
 | Takes over too early or too late | `ShootSpot` `AUDIENCE_MARGIN_IN`, `REAR_MARGIN_IN` |
 | Parks in the wrong place even with a correct pose | `ShootSpot` `X`, `Y`, `HEADING_DEG` (blue audience; the others mirror it) |
+| Fire gives up before the robot is ready | raise `Outtake` `SHOOT_TIMEOUT_S` |
 | Parked but never shoots | raise `ShootSpot` `TOLERANCE_IN`, `TOLERANCE_DEG`, `MAX_SPEED_IN_S` |
 | Wobbles while holding | raise `Drive` `AUTO_ACCEL` |
 | Shoots while still rolling (assist off) | raise `Outtake` `SETTLE_S` |

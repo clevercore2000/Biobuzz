@@ -42,8 +42,10 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 
 Waits for the AprilTag of the hive cell in front, shoots the 4 preloads, parks in the loading zone.
 
-1. Robot against the wall on a shoot spot, facing the hive, 4 pollen loaded.
-2. INIT, then D-pad on gamepad 1: **up = rear side, down = audience side**. At match start only **blue rear** and **red audience** face an upward cell (manual 10.3.1); these are the defaults. On the other two the robot can only shoot after the hive has been tipped.
+1. Robot against the wall, facing the hive, 4 pollen loaded. The start spot is fixed, because only these cells face up at match start (manual 10.3.1):
+   - **Blue: rear side** (83.5, 135.2), far from the audience.
+   - **Red: audience side** (60.5, 8.8).
+2. INIT. **Starting anywhere else makes the robot drive the wrong way.**
 3. Check Start, Pose and Hive tag on the Driver Station.
 
 No tag after `LOOK_S`: it keeps the pollen and parks. At `PARK_AT_S` it parks whatever happens. Both are in Dashboard under `Auto`.

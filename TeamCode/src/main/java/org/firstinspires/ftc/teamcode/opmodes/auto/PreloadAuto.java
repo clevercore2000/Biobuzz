@@ -26,7 +26,7 @@ import org.firstinspires.ftc.teamcode.sequences.ShootSequence;
  * Wait for the AprilTags of the hive cell in front of the robot (visible only while that cell faces up),
  * shoot the preloads, then park in the loading zone. No tag: keep the preloads and park.
  *
- * Starts on a TeleOp shoot spot. During INIT, gamepad1 D-pad up = rear side, down = audience side.
+ * Starts on the shoot spot whose cell faces up at match start (manual 10.3.1): blue rear, red audience.
  * TeleOp continues from where this ends.
  */
 public abstract class PreloadAuto extends LinearOpMode {
@@ -34,15 +34,15 @@ public abstract class PreloadAuto extends LinearOpMode {
     private static final long MAX_STALENESS_MS = 250;
 
     private final boolean red;
+    private final Pose[] route;
 
     private Follower follower;
     private Limelight3A limelight;
-    private boolean audience;
     private final ElapsedTime tagTimer = new ElapsedTime();
 
     protected PreloadAuto(boolean red) {
         this.red = red;
-        audience = red; // at match start only the red audience and blue rear cells face up
+        route = ShootSpots.parkRoute(red);
     }
 
     @Override
@@ -55,24 +55,17 @@ public abstract class PreloadAuto extends LinearOpMode {
         limelight.pipelineSwitch(0);
         limelight.start();
 
-        follower.setPose(route()[0]);
+        follower.setPose(route[0]);
         sleep(500); // let the Pinpoint settle, like the Pedro tests
-        follower.setPose(route()[0]);
+        follower.setPose(route[0]);
 
         while (opModeInInit()) {
-            boolean up = gamepad1.dpadUpWasPressed(), down = gamepad1.dpadDownWasPressed();
-            if (up || down) {
-                audience = down;
-                follower.setPose(route()[0]);
-            }
             follower.update();
-            telemetry.addLine("D-pad up = REAR side, down = AUDIENCE side");
             addStatus();
             telemetry.update();
         }
 
         if (opModeIsActive()) {
-            Pose[] route = route();
             follower.setPose(route[0]);
             follower.hold(route[0]);
             tagTimer.reset();
@@ -112,13 +105,11 @@ public abstract class PreloadAuto extends LinearOpMode {
         robot.stop();
     }
 
-    private Pose[] route() { return ShootSpots.parkRoute(red, audience); }
-
     /** A tag of our cell in front of the robot. The far cell has other IDs, so it doesn't count. */
     private boolean seesTag() {
         LLResult result = limelight.getLatestResult();
         if (result == null || !result.isValid() || result.getStaleness() > MAX_STALENESS_MS) return false;
-        int first = red ? (audience ? 34 : 30) : (audience ? 38 : 42); // manual 9.9, four IDs per cell
+        int first = red ? 34 : 42; // manual 9.9: red audience 34-37, blue rear 42-45
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
             if (tag.getFiducialId() >= first && tag.getFiducialId() < first + 4) return true;
         }
@@ -127,7 +118,7 @@ public abstract class PreloadAuto extends LinearOpMode {
 
     private void addStatus() {
         Pose p = follower.pose();
-        telemetry.addData("Start", "%s, %s side", red ? "RED" : "BLUE", audience ? "AUDIENCE" : "REAR");
+        telemetry.addData("Start", red ? "RED, AUDIENCE side" : "BLUE, REAR side (far from the audience)");
         telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f", p.x(), p.y(), Math.toDegrees(p.heading()));
         telemetry.addData("Hive tag", seesTag() ? "visible" : "NOT visible");
     }

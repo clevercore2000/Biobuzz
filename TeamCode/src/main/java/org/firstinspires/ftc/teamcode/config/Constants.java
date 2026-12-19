@@ -39,7 +39,7 @@ public final class Constants {
     /** Preload auto. Times in seconds since START; the autonomous period is 30 s. */
     @Config("Auto")
     public static class Auto {
-        /** Park without shooting if no hive tag has been seen by then. */
+        /** Shoot anyway if no hive tag has been seen by then. */
         public static double LOOK_S = 14;
         /** The tag must stay visible this long, so a hive that is still tipping doesn't count. */
         public static double TAG_STEADY_S = 0.5;

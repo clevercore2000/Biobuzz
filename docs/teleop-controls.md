@@ -38,16 +38,23 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 2. Check **Alliance** and **Pose** on the Driver Station. D-pad left = blue, right = red.
 3. Wrong pose after an auto, or TeleOp restarted mid-match? Put the robot on a shoot spot, facing the hive, and press Share.
 
-## Autonomous: "Auto - Blue Preload" / "Auto - Red Preload"
+## Autonomous
 
-Waits for the AprilTag of the hive cell in front, shoots the 4 preloads, parks in the loading zone.
+All of them: robot against the wall on a shoot spot of its colour, facing the hive, 4 pollen loaded. They shoot, then park in the loading zone. At `PARK_AT_S` they park whatever happens (Dashboard `Auto`).
 
-1. Robot against the wall on either shoot spot of its colour, facing the hive, 4 pollen loaded. Scoring right away works only from **blue rear** and **red audience**: only those cells face up at match start (manual 10.3.1).
-2. INIT. The camera works out the side: hive tags visible = the side that is up, no tags = the other one.
-3. **Check "Start" on the Driver Station.** If it shows the wrong side, the robot will drive the wrong way: don't start the auto, fix the camera first.
+| OpMode | Start | When |
+|---|---|---|
+| **"Auto - Blue Simple"** | rear side (83.5, 135.2) | no camera needed: the cell in front is up at match start (manual 10.3.1) |
+| **"Auto - Red Simple"** | audience side (60.5, 8.8) | same |
+| **"Auto - Blue Preload"**, **"Auto - Red Preload"** | either side | the camera works out the side and waits for the cell in front to be up |
 
-Camera not connected: the robot stays where it is.
-No tag after `LOOK_S`: it keeps the pollen and parks. At `PARK_AT_S` it parks whatever happens. Both are in Dashboard under `Auto`.
+The Preload autos, depending on the camera:
+- **Hive tags visible:** shoots and parks.
+- **No tags:** takes it as the side whose cell is down (blue audience, red rear), waits until `LOOK_S` in case the partner tips the hive, then shoots anyway and parks.
+- **Camera not working:** shoots right away but doesn't park, because it doesn't know its side. Use the Simple auto instead.
+
+**Check "Start" on the Driver Station after INIT.** If it shows the wrong side, the robot will park the wrong way: don't start that auto.
+
 The Limelight must be called `limelight`, with an AprilTag pipeline (36h11) in slot 0.
 **It drives in straight lines and doesn't see other robots.** Agree with your partner on start spots and on who parks first.
 

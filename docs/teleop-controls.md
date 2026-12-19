@@ -19,6 +19,7 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 | **Triangle (Y)** | **FIRE:** lock the drive and feed |
 | Right trigger (hold) | intake (works on both gamepads) |
 | Circle (B, hold) | reverse the intake: clear a jam, spit out extras |
+| Cross (A) | open / close the ramp for intaking from flowers |
 | Options (Start) | parking assist on / off |
 
 | Rumble | Meaning |
@@ -83,6 +84,8 @@ Dashboard changes are lost on restart: copy good values into `config/Constants.j
 | Parked but never shoots | raise `ShootSpot` `TOLERANCE_IN`, `TOLERANCE_DEG`, `MAX_SPEED_IN_S` |
 | Wobbles while holding | raise `Drive` `AUTO_ACCEL` |
 | Shoots while still rolling (assist off) | raise `Outtake` `SETTLE_S` |
+| Ramp opens or closes too far, or the wrong way | `Intake` `RAMP_OPEN`, `RAMP_CLOSED` (swap which is larger to reverse it) |
+| The two ramp servos don't line up | `Intake` `RAMP_2_TRIM` |
 | Slow drive too slow or too fast | `Drive` `SLOW_SCALE` |
 
 ## Practice

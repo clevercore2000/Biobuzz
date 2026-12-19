@@ -39,6 +39,12 @@ public final class Constants {
     @Config("Intake")
     public static class Intake {
         public static double INTAKE_POWER = 1;
+
+        /** Flower ramp servo positions (0..1), the same for both servos. Placeholders: tune live in Dashboard. */
+        public static double RAMP_CLOSED = 0.5;
+        public static double RAMP_OPEN = 0.6;
+        /** Added to ramp2 only, if the two servo horns don't sit at exactly the same angle. */
+        public static double RAMP_2_TRIM = 0;
     }
 
     @Config("Transfer")

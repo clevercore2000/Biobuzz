@@ -9,6 +9,8 @@ public final class HardwareNames {
     public static final String BACK_RIGHT  = "br";
 
     public static final String INTAKE   = "in";
+    public static final String RAMP_1   = "ramp1";
+    public static final String RAMP_2   = "ramp2";
     public static final String TRANSFER = "trans";
     public static final String TRANSFER_REAR = "rear";
 

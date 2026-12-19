@@ -26,8 +26,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  *   Right trigger  intake (hold, either   Triangle  FIRE: lock the drive and feed
  *                  gamepad)
  *   Left bumper    slow drive (hold)      Circle    reverse intake + transfer (hold)
- *   Share          robot is on the        Options   parking assist on / off
- *                  nearest shoot spot
+ *   Share          robot is on the        Cross     flower ramp open / closed
+ *                  nearest shoot spot     Options   parking assist on / off
  * During INIT, gamepad1 D-pad left = blue, right = red.
  *
  * Place the robot at the start pose before INIT: it is the position reference, and that pose and its mirror
@@ -168,6 +168,7 @@ public abstract class BaseTeleOp extends LinearOpMode {
         }
         // Fire only fires. Not prepared: light buzz, nothing else happens.
         if (gp.triangleWasPressed() && !shootSequence.shoot()) gp.rumble(0.3, 0.3, 400);
+        if (gp.crossWasPressed()) robot.intake.toggleRamp();
         if (gp.optionsWasPressed()) assist = !assist && assistAvailable();
 
         // While the sequence is feeding it owns the intake and transfer.

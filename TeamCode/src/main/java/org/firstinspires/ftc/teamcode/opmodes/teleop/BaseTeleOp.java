@@ -1,62 +1,263 @@
 package org.firstinspires.ftc.teamcode.opmodes.teleop;
 
+import static com.pedropathing.api.Paths.line;
+
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.utils.Angle;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Gamepad;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.config.Constants;
+import org.firstinspires.ftc.teamcode.pedro.ShootSpots;
 import org.firstinspires.ftc.teamcode.sequences.ShootSequence;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 /**
- * Shared TeleOp setup and control scheme.
- * gamepad1 always drives; subclasses choose which gamepad runs the mechanisms.
+ * Shared TeleOp setup and control scheme. Full guide: docs/teleop-controls.md
+ *
+ * Driver (always gamepad1)              Operator (subclasses choose the gamepad)
+ *   Sticks         drive, strafe, turn    Square    prepare shooter / cancel
+ *   Right trigger  intake (hold)          Triangle  lock the drive and shoot
+ *   Left bumper    slow drive (hold)      Circle    reverse intake + transfer (hold)
+ *   Share          robot is on the        Options   parking assist on / off
+ *                  nearest shoot spot
+ * During INIT, gamepad1 D-pad left = blue, right = red.
+ *
+ * The chassis is driven only through the Pedro Follower (not robot.drive), because the Follower writes
+ * the drive motors on every update.
  */
 public abstract class BaseTeleOp extends LinearOpMode {
+    private static final double MATCH_S = 120;
+    private static final double TRIGGER = 0.2;
+    /** Stick deflection that counts as the driver wanting control back. */
+    private static final double STICK = 0.15;
+
     protected Robot robot;
+    protected Follower follower;
     protected ShootSequence shootSequence;
 
-    /** The gamepad that controls intake, transfer and outtake. */
+    private boolean red;
+    private boolean assist;
+
+    /** Where the Follower is parking or holding the robot; null while the driver has control. */
+    private Pose target = null;
+    /** The driver took control back (or the shot timed out): don't park again until out of range. */
+    private boolean declined = false;
+    /** The driver usually still has the sticks pushed when parking starts, so wait for a release first. */
+    private boolean sticksReleased = false;
+    private boolean wasShooting = false;
+
+    private final ElapsedTime matchTimer = new ElapsedTime();
+    private boolean readyRumbled = false, nectarRumbled = false, parkRumbled = false;
+
+    /** The gamepad that controls the shooter. */
     protected abstract Gamepad operator();
+
+    /** Pose at INIT. lastPose is where the previous OpMode (normally autonomous) ended, or null. */
+    protected Pose startPose(Pose lastPose) {
+        return lastPose != null ? lastPose : ShootSpots.audience(red);
+    }
+
+    /** Share button: the robot is standing on a known spot, so correct the position. */
+    protected void fixPosition() {
+        follower.setPose(ShootSpots.nearest(follower.pose(), red));
+    }
+
+    /** Override with false when the OpMode's coordinates aren't field coordinates. */
+    protected boolean assistAvailable() { return true; }
+
+    /** Extra work for subclasses, once per loop after the controls are read. */
+    protected void onLoop() {}
 
     @Override
     public void runOpMode() {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+
+        // Read before create(), which starts recording the pose again.
+        Pose lastPose = org.firstinspires.ftc.teamcode.pedro.Constants.lastPose;
+        red = lastPose != null && lastPose.x() < ShootSpots.FIELD / 2;
+        assist = assistAvailable();
+
         robot = new Robot(hardwareMap);
+        // Built after Robot so Pedro's motor directions are the ones in effect.
+        follower = org.firstinspires.ftc.teamcode.pedro.Constants.create(hardwareMap);
+        follower.setPose(startPose(lastPose));
         shootSequence = new ShootSequence(robot);
 
-        waitForStart();
-        while (opModeIsActive()) {
-            handleDriver(gamepad1);
-            handleOperator(operator());
-            shootSequence.update();
-            shootSequence.addTelemetry(telemetry);
-            robot.update(telemetry);
+        while (opModeInInit()) {
+            boolean toBlue = gamepad1.dpadLeftWasPressed(), toRed = gamepad1.dpadRightWasPressed();
+            if (toBlue || toRed) {
+                red = toRed;
+                if (lastPose == null) follower.setPose(startPose(null));
+            }
+            if (gamepad1.shareWasPressed()) fixPosition();
+            follower.update();
+
+            telemetry.addLine("D-pad left = BLUE, right = RED");
+            telemetry.addLine("Wrong pose? Put the robot on a shoot spot and press Share.");
+            addDriveTelemetry();
+            telemetry.update();
         }
+
+        // Buttons pressed during INIT must not act at START.
+        gamepad1.resetEdgeDetection();
+        gamepad2.resetEdgeDetection();
+        matchTimer.reset();
+
+        while (opModeIsActive()) {
+            handleOperator(operator());
+            handleDriver(gamepad1);
+            onLoop();
+            shootSequence.update(inPosition());
+            follower.update();
+            rumbleCues();
+
+            telemetry.addData("Time left", "%.0f s", Math.max(0, MATCH_S - matchTimer.seconds()));
+            addDriveTelemetry();
+            shootSequence.addTelemetry(telemetry);
+            robot.updateMechanisms(telemetry);
+            telemetry.update();
+        }
+        follower.stop();
+        follower.update();
         robot.stop();
     }
 
-    protected void handleDriver(Gamepad gp) {
-        robot.drive.drive(gp.left_stick_y, -gp.left_stick_x, -gp.right_stick_x);
-    }
-
     protected void handleOperator(Gamepad gp) {
-        // Square: start spinning up the shooter (press again to cancel)
-        // Triangle: once at speed, open blocker + feed for FEED_TIME_S, then everything stops
         if (gp.squareWasPressed()) {
-            if (shootSequence.isActive()) shootSequence.cancel();
-            else shootSequence.prepare();
+            if (shootSequence.isActive()) {
+                shootSequence.cancel();
+            } else {
+                shootSequence.prepare();
+                declined = false;
+            }
         }
         if (gp.triangleWasPressed()) shootSequence.shoot();
+        if (gp.optionsWasPressed()) assist = !assist && assistAvailable();
 
         // While the sequence is feeding it owns the intake and transfer.
         if (shootSequence.isFeeding()) return;
 
-        // Cross (held): intake + transfer + rear servo, same as "Test - One Gamepad"
-        robot.intake.setState(gp.cross ? Intake.State.ON : Intake.State.OFF);
-        robot.transfer.setState(gp.cross ? Transfer.State.FORWARD : Transfer.State.OFF);
-        robot.transfer.setRearState(gp.cross ? Transfer.State.FORWARD : Transfer.State.OFF);
+        boolean reverse = gp.circle;
+        boolean collect = gamepad1.right_trigger > TRIGGER;
+        Transfer.State transfer = reverse ? Transfer.State.REVERSE
+                : collect ? Transfer.State.FORWARD : Transfer.State.OFF;
+        robot.intake.setState(reverse ? Intake.State.REVERSE : collect ? Intake.State.ON : Intake.State.OFF);
+        robot.transfer.setState(transfer);
+        robot.transfer.setRearState(transfer);
+    }
+
+    protected void handleDriver(Gamepad gp) {
+        if (gp.shareWasPressed()) fixPosition();
+
+        boolean sticksMoved = Math.abs(gp.left_stick_x) > STICK
+                || Math.abs(gp.left_stick_y) > STICK
+                || Math.abs(gp.right_stick_x) > STICK;
+        updateTarget(sticksMoved);
+
+        if (target != null) {
+            // When the path is done (or the Follower stopped), keep holding the target.
+            if (!follower.following() && !follower.holding()) follower.hold(target);
+        } else if (shootSequence.isShooting()) {
+            follower.manual(0, 0, 0);
+        } else {
+            double scale = gp.left_bumper ? Constants.Drive.SLOW_SCALE : 1;
+            follower.manual(-gp.left_stick_y * scale, -gp.left_stick_x * scale, -gp.right_stick_x * scale);
+        }
+    }
+
+    /** Decide whether the Follower or the driver has the chassis. */
+    private void updateTarget(boolean sticksMoved) {
+        boolean shooting = shootSequence.isShooting();
+        boolean timedOut = wasShooting && !shooting && shootSequence.isActive();
+        wasShooting = shooting;
+
+        if (!shootSequence.isActive() || !assist) {
+            target = null;
+            declined = false;
+            return;
+        }
+        if (timedOut) {
+            target = null;
+            declined = true;
+        }
+
+        if (target == null) {
+            Pose spot = ShootSpots.inRange(follower.pose(), red);
+            if (spot == null) declined = false;
+
+            if (spot != null && (shooting || !declined)) {
+                goTo(spot);
+                rumbleBoth(2);
+            } else if (shooting) {
+                goTo(follower.pose()); // not near a spot: shoot from here
+            }
+        } else if (!shooting) {
+            if (!sticksMoved) {
+                sticksReleased = true;
+            } else if (sticksReleased) {
+                target = null;
+                declined = true;
+            }
+        }
+    }
+
+    private void goTo(Pose pose) {
+        Pose current = follower.pose();
+        target = pose;
+        sticksReleased = false;
+        if (current.distance(pose) < 1.0) {
+            follower.hold(pose);
+        } else {
+            follower.follow(line(current, pose).linear(current.heading(), pose.heading()));
+        }
+    }
+
+    /** On target and nearly stopped. Without a target (assist off) the sequence's settle time is enough. */
+    private boolean inPosition() {
+        if (target == null) return true;
+        Pose p = follower.pose();
+        return p.distance(target) <= Constants.ShootSpot.TOLERANCE_IN
+                && Math.abs(Angle.normalizeSigned(p.heading() - target.heading()))
+                        <= Math.toRadians(Constants.ShootSpot.TOLERANCE_DEG)
+                && follower.velocity().linSpeed() <= Constants.ShootSpot.MAX_SPEED_IN_S;
+    }
+
+    private void rumbleCues() {
+        if (!shootSequence.isActive()) {
+            readyRumbled = false;
+        } else if (!readyRumbled && shootSequence.getState() == ShootSequence.State.READY) {
+            readyRumbled = true;
+            rumbleBoth(1);
+        }
+        if (!nectarRumbled && matchTimer.seconds() >= MATCH_S - 60) {
+            nectarRumbled = true;
+            gamepad1.rumble(1000);
+            gamepad2.rumble(1000);
+        }
+        if (!parkRumbled && matchTimer.seconds() >= MATCH_S - 20) {
+            parkRumbled = true;
+            rumbleBoth(3);
+        }
+    }
+
+    private void rumbleBoth(int blips) {
+        gamepad1.rumbleBlips(blips);
+        gamepad2.rumbleBlips(blips);
+    }
+
+    private void addDriveTelemetry() {
+        Pose p = follower.pose();
+        telemetry.addData("Alliance", red ? "RED" : "BLUE");
+        telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f°", p.x(), p.y(), Math.toDegrees(p.heading()));
+        telemetry.addData("Drive", target != null ? "PARKING / HOLDING"
+                : shootSequence.isShooting() ? "LOCKED" : "driver");
+        telemetry.addData("Parking assist", assist ? "on" : "OFF");
     }
 }

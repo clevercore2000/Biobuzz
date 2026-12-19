@@ -14,6 +14,26 @@ public final class Constants {
         public static double DECEL = 6;
         /** Pedro paths and holds: speeding up. Too low delays path corrections and makes holds wobble. */
         public static double AUTO_ACCEL = 5;
+        /** Stick scale while the slow-drive button is held. */
+        public static double SLOW_SCALE = 0.4;
+    }
+
+    /** Where TeleOp parks to shoot. Pedro coordinates (inches, degrees), see pedro.ShootSpots. */
+    @Config("ShootSpot")
+    public static class ShootSpot {
+        /** Blue, audience side. The rear side and both red spots are mirrored from this. */
+        public static double X = 83.5;
+        public static double Y = 8.8;
+        public static double HEADING_DEG = 90;
+
+        /** The Follower takes over when the robot is this close to the spot on that side of the hive. */
+        public static double AUDIENCE_MARGIN_IN = 24;
+        public static double REAR_MARGIN_IN = 24;
+
+        /** In position (feeding may start) when within all three of these. */
+        public static double TOLERANCE_IN = 1.5;
+        public static double TOLERANCE_DEG = 3;
+        public static double MAX_SPEED_IN_S = 3;
     }
 
     @Config("Intake")
@@ -75,5 +95,9 @@ public final class Constants {
 
         /** Shoot sequence: how long the blocker stays open with intake + transfer feeding. */
         public static double FEED_TIME_S = 1.5;
+        /** Shoot sequence: shortest wait between the shoot press and feeding, so the robot can stop. */
+        public static double SETTLE_S = 0.25;
+        /** Shoot sequence: give the drive back if feeding hasn't started this long after the shoot press. */
+        public static double SHOOT_TIMEOUT_S = 3;
     }
 }

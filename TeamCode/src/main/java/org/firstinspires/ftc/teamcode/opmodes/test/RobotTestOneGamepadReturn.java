@@ -15,7 +15,6 @@ import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Outtake;
-import org.firstinspires.ftc.teamcode.subsystems.Subsystem;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 /**
@@ -60,7 +59,6 @@ public class RobotTestOneGamepadReturn extends LinearOpMode {
 
     private Robot robot;
     private Follower follower;
-    private Subsystem[] mechanisms;
 
     private boolean autoDriving = false;
     private Pose target = null;
@@ -72,7 +70,6 @@ public class RobotTestOneGamepadReturn extends LinearOpMode {
         // Built after Robot so Pedro's motor directions are the ones in effect.
         follower = Constants.create(hardwareMap);
         follower.setPose(startPose());
-        mechanisms = new Subsystem[]{robot.intake, robot.transfer, robot.outtake};
 
         Thread.sleep(500); // let the Pinpoint settle, like the Pedro tests
         follower.setPose(startPose());
@@ -97,7 +94,8 @@ public class RobotTestOneGamepadReturn extends LinearOpMode {
             telemetry.addLine();
             addPoseTelemetry();
             addShooterTelemetry();
-            updateMechanisms();
+            robot.updateMechanisms(telemetry);
+            telemetry.update();
         }
         follower.stop();
         follower.update();
@@ -145,15 +143,6 @@ public class RobotTestOneGamepadReturn extends LinearOpMode {
 
         if (gp.squareWasPressed())   robot.outtake.toggle();
         if (gp.triangleWasPressed()) robot.outtake.toggleBlocker();
-    }
-
-    /** Like Robot.update(), but without the drive subsystem (the Follower owns the drive motors). */
-    private void updateMechanisms() {
-        for (Subsystem s : mechanisms) {
-            s.update();
-            s.addTelemetry(telemetry);
-        }
-        telemetry.update();
     }
 
     private static Pose startPose() {

@@ -20,7 +20,8 @@ public class Robot {
     public final Transfer transfer;
     public final Outtake outtake;
 
-    private final List<Subsystem> subsystems;
+    /** Everything except the drive. */
+    private final List<Subsystem> mechanisms;
 
     public Robot(HardwareMap hardwareMap) {
         for (LynxModule hub : hardwareMap.getAll(LynxModule.class)) {
@@ -32,19 +33,28 @@ public class Robot {
         transfer = new Transfer(hardwareMap);
         outtake = new Outtake(hardwareMap);
 
-        subsystems = Arrays.asList(drive, intake, transfer, outtake);
+        mechanisms = Arrays.asList(intake, transfer, outtake);
     }
 
     public void update(Telemetry telemetry) {
-        for (Subsystem subsystem : subsystems) {
-            subsystem.update();
-            subsystem.addTelemetry(telemetry);
-        }
+        drive.update();
+        drive.addTelemetry(telemetry);
+        updateMechanisms(telemetry);
         telemetry.update();
     }
 
+    /** For OpModes where the Pedro Follower owns the drive motors. Doesn't send the telemetry. */
+    public void updateMechanisms(Telemetry telemetry) {
+        for (Subsystem subsystem : mechanisms) {
+            subsystem.update();
+            subsystem.addTelemetry(telemetry);
+        }
+    }
+
     public void stop() {
-        for (Subsystem subsystem : subsystems) {
+        drive.stop();
+        drive.update();
+        for (Subsystem subsystem : mechanisms) {
             subsystem.stop();
             subsystem.update();
         }

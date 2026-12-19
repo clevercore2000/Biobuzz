@@ -8,6 +8,7 @@ import com.pedropathing.drivetrain.Drivetrain;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.FollowerLog;
 import com.pedropathing.math.Matrix;
+import com.pedropathing.math.Pose;
 import com.pedropathing.math.Vector2D;
 import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.drivetrains.MecanumConfig;
@@ -77,9 +78,24 @@ public class Constants {
             }
     );
 
+    /** Latest pose of any Follower from create(), so TeleOp can continue where autonomous ended. Null if unknown. */
+    public static volatile Pose lastPose = null;
+
     public static Follower create(HardwareMap h) {
-        return new Follower(new PinpointLocalizer(h, localizerConfig), limitedMecanum(h), new Foresight(foresightConfig));
+        return new Follower(recordingLocalizer(h), limitedMecanum(h), new Foresight(foresightConfig));
         //return null;
+    }
+
+    private static PinpointLocalizer recordingLocalizer(HardwareMap h) {
+        return new PinpointLocalizer(h, localizerConfig) {
+            @Override
+            public void update() {
+                super.update();
+                Pose p = state().pose();
+                // A Pinpoint read error can give NaN; keep the last good pose.
+                if (!Double.isNaN(p.x() + p.y() + p.heading())) lastPose = p;
+            }
+        };
     }
 
     /** Mecanum with acceleration limiting. The tuners use the plain Mecanum, so they measure the real robot. */

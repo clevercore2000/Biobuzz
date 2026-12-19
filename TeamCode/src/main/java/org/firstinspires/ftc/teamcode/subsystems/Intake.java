@@ -8,7 +8,7 @@ import org.firstinspires.ftc.teamcode.config.Constants;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 
 public class Intake implements Subsystem {
-    public enum State { OFF, ON }
+    public enum State { OFF, ON, REVERSE }
 
     private final DcMotor motor;
     private State state = State.OFF;
@@ -22,7 +22,8 @@ public class Intake implements Subsystem {
 
     @Override
     public void update() {
-        motor.setPower(state == State.ON ? Constants.Intake.INTAKE_POWER : 0);
+        double sign = state == State.ON ? 1 : state == State.REVERSE ? -1 : 0;
+        motor.setPower(sign * Constants.Intake.INTAKE_POWER);
     }
     @Override
     public void stop() {

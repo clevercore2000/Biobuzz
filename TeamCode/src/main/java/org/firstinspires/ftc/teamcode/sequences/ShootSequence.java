@@ -10,10 +10,11 @@ import org.firstinspires.ftc.teamcode.subsystems.Outtake;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 /**
- * Shooting sequence: prepare (spin up) -> wait for at-speed -> feed for a fixed time -> stop everything.
+ * Shooting sequence: prepare (spin up) -> shoot requested -> wait for at-speed and in position
+ * -> feed for a fixed time -> stop everything.
  *
  * Like the subsystems, this only changes subsystem *states*; the subsystems' own update() writes hardware.
- * Call {@link #update()} every loop BEFORE robot.update().
+ * Call {@link #update(boolean)} every loop BEFORE robot.update().
  */
 public class ShootSequence {
     public enum State {
@@ -25,6 +26,8 @@ public class ShootSequence {
 
     private final Robot robot;
     private final ElapsedTime feedTimer = new ElapsedTime();
+    private final ElapsedTime requestTimer = new ElapsedTime();
+    private boolean shotRequested = false;
     private State state = State.IDLE;
 
     public ShootSequence(Robot robot) {
@@ -39,11 +42,12 @@ public class ShootSequence {
         state = State.SPINNING_UP;
     }
 
-    /** Open the blocker and feed. Only works once the shooter is at speed (READY). */
+    /** Feed as soon as the shooter is at speed and the robot is in position. Spins up first if needed. */
     public void shoot() {
-        if (state != State.READY) return;
-        feedTimer.reset();
-        state = State.FEEDING;
+        if (shotRequested) return;
+        prepare();
+        shotRequested = true;
+        requestTimer.reset();
     }
 
     /** Abort at any point: shooter off, intake/transfer off, blocker closed. */
@@ -53,9 +57,12 @@ public class ShootSequence {
 
     public State getState() { return state; }
     public boolean isActive() { return state != State.IDLE; }
+    /** From the shoot request until feeding ends, is cancelled or times out: the robot must stand still. */
+    public boolean isShooting() { return shotRequested; }
     public boolean isFeeding() { return state == State.FEEDING; }
 
-    public void update() {
+    /** @param inPosition the robot is where it should shoot from */
+    public void update(boolean inPosition) {
         switch (state) {
             case SPINNING_UP:
             case READY:
@@ -65,6 +72,14 @@ public class ShootSequence {
                     break;
                 }
                 state = robot.outtake.isAtSpeed() ? State.READY : State.SPINNING_UP;
+                if (!shotRequested) break;
+                if (state == State.READY && inPosition
+                        && requestTimer.seconds() >= Constants.Outtake.SETTLE_S) {
+                    feedTimer.reset();
+                    state = State.FEEDING;
+                } else if (requestTimer.seconds() > Constants.Outtake.SHOOT_TIMEOUT_S) {
+                    shotRequested = false; // keep spinning, but give the drive back
+                }
                 break;
 
             case FEEDING:
@@ -87,6 +102,7 @@ public class ShootSequence {
         robot.intake.setState(Intake.State.OFF);
         robot.transfer.setState(Transfer.State.OFF);
         robot.transfer.setRearState(Transfer.State.OFF);
+        shotRequested = false;
         state = State.IDLE;
     }
 
@@ -95,7 +111,7 @@ public class ShootSequence {
             telemetry.addData("Shoot", "FEEDING %.2f / %.2f s",
                     feedTimer.seconds(), Constants.Outtake.FEED_TIME_S);
         } else {
-            telemetry.addData("Shoot", state);
+            telemetry.addData("Shoot", shotRequested ? state + " (shot requested)" : state);
         }
     }
 }

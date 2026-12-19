@@ -1,15 +1,11 @@
 package org.firstinspires.ftc.teamcode.opmodes.test;
 
-import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
-import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.pedropathing.math.Pose;
-import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.RobotLog;
 
-import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.config.Constants;
 import org.firstinspires.ftc.teamcode.opmodes.teleop.BaseTeleOp;
 
@@ -26,7 +22,7 @@ import java.util.List;
  *   dpad up/down     front roller target RPM +/- RPM_STEP
  *   dpad right/left  back roller target RPM +/- RPM_STEP
  *   right bumper     toggle blocker
- *   left bumper      record a sample (pose, distance to target, RPMs)
+ *   left bumper      record a sample (pose, distance to target, RPMs); also slow drive while held
  *   back / share     reset pose to the start pose
  */
 @Config("PoseFinder")
@@ -43,7 +39,6 @@ public class PoseFinder extends BaseTeleOp {
 
     public static double RPM_STEP = 50;
 
-    private PinpointLocalizer localizer;
     private final List<String> samples = new ArrayList<>();
 
     @Override
@@ -53,26 +48,24 @@ public class PoseFinder extends BaseTeleOp {
 
     @Override
     public void runOpMode() {
-        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
-        robot = new Robot(hardwareMap);
-        localizer = new PinpointLocalizer(hardwareMap, org.firstinspires.ftc.teamcode.pedro.Constants.localizerConfig);
-        localizer.setPose(startPose());
+        super.runOpMode();
+        // These coordinates are only valid in this OpMode, so don't hand them to the next one.
+        org.firstinspires.ftc.teamcode.pedro.Constants.lastPose = null;
+    }
 
-        while (opModeInInit()) {
-            localizer.update();
-            addPoseTelemetry(gamepad1);
-            telemetry.update();
-        }
+    @Override
+    protected Pose startPose(Pose lastPose) { return startPose(); }
 
-        while (opModeIsActive()) {
-            localizer.update();
-            handleDriver(gamepad1);
-            handleOperator(gamepad1);
-            handleTuning(gamepad1);
-            addPoseTelemetry(gamepad1);
-            robot.update(telemetry);
-        }
-        robot.stop();
+    @Override
+    protected void fixPosition() { follower.setPose(startPose()); }
+
+    @Override
+    protected boolean assistAvailable() { return false; }
+
+    @Override
+    protected void onLoop() {
+        handleTuning(gamepad1);
+        addPoseTelemetry();
     }
 
     private static Pose startPose() {
@@ -86,10 +79,9 @@ public class PoseFinder extends BaseTeleOp {
         if (gp.dpadLeftWasPressed())  Constants.Outtake.BACK_TARGET_RPM = Math.max(0, Constants.Outtake.BACK_TARGET_RPM - RPM_STEP);
 
         if (gp.rightBumperWasPressed()) robot.outtake.toggleBlocker();
-        if (gp.backWasPressed()) localizer.setPose(startPose());
 
         if (gp.leftBumperWasPressed()) {
-            Pose p = localizer.pose();
+            Pose p = follower.pose();
             String sample = String.format("#%d  dist %.1f in  front %.0f  back %.0f  (x %.1f y %.1f h %.0f)",
                     samples.size() + 1, distanceToTarget(p),
                     robot.outtake.getFrontTargetRPM(), robot.outtake.getBackTargetRPM(),
@@ -103,8 +95,8 @@ public class PoseFinder extends BaseTeleOp {
         return Math.hypot(TARGET_X - p.x(), TARGET_Y - p.y());
     }
 
-    private void addPoseTelemetry(Gamepad gp) {
-        Pose p = localizer.pose();
+    private void addPoseTelemetry() {
+        Pose p = follower.pose();
         Pose start = startPose();
 
         double angleToTarget = Math.atan2(TARGET_Y - p.y(), TARGET_X - p.x());

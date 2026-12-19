@@ -61,7 +61,7 @@ public abstract class PreloadAuto extends LinearOpMode {
     /** Side of the upward cell in front of the robot, null while none is visible. */
     private Boolean visible = null;
     private final ElapsedTime visibleTimer = new ElapsedTime(), lastSeen = new ElapsedTime();
-    private String step = "";
+    private String step = "", tagsRead = "none";
 
     protected PreloadAuto(boolean red, boolean useCamera) {
         this.red = red;
@@ -191,6 +191,11 @@ public abstract class PreloadAuto extends LinearOpMode {
                 x[i] = tags.get(i).getTargetXDegrees();
             }
             now = ShootSpots.upwardCell(red, ids, x);
+            if (ids.length > 0) {
+                StringBuilder text = new StringBuilder();
+                for (int i = 0; i < ids.length; i++) text.append(String.format("%d (x %.0f)  ", ids[i], x[i]));
+                tagsRead = text.toString();
+            }
         }
         if (now != null) lastSeen.reset();
         else if (lastSeen.seconds() < DROPOUT_S) return;
@@ -203,6 +208,7 @@ public abstract class PreloadAuto extends LinearOpMode {
         telemetry.addData("Camera", !useCamera ? "not used"
                 : !cameraWorks() ? "NOT WORKING: shoots but doesn't park"
                 : visible != null ? "sees the hive tags" : "works, no hive tags");
+        if (useCamera) telemetry.addData("Last tags", tagsRead); // x: negative = left in the picture
         telemetry.addData("Side", "%s, %s%s", red ? "RED" : "BLUE",
                 audience ? "AUDIENCE side" : "REAR side (far from the audience)",
                 useCamera && !sideKnown ? " ? (decided after looking)" : "");

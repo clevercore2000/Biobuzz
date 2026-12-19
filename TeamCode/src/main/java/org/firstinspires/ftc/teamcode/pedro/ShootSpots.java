@@ -59,10 +59,13 @@ public final class ShootSpots {
     /**
      * Which of our hive cells faces up in front of the camera: true = audience, false = rear, null = none.
      * Needs two tags of a cell with the lowest ID on the left. The far cell can also be in view, but reversed.
+     * If both cells pass, the one spread wider in the picture is nearer, so it is the one in front.
      *
      * @param x horizontal position of each tag in the picture, larger = further right
      */
     public static Boolean upwardCell(boolean red, int[] ids, double[] x) {
+        Boolean best = null;
+        double bestSpan = 0;
         for (boolean audience : new boolean[] {true, false}) {
             int first = red ? (audience ? 34 : 30) : (audience ? 38 : 42); // manual 9.9, four IDs per cell
             int low = -1, high = -1;
@@ -71,9 +74,12 @@ public final class ShootSpots {
                 if (low < 0 || ids[i] < ids[low]) low = i;
                 if (high < 0 || ids[i] > ids[high]) high = i;
             }
-            if (low != high && x[low] < x[high]) return audience;
+            if (low != high && x[high] - x[low] > bestSpan) {
+                best = audience;
+                bestSpan = x[high] - x[low];
+            }
         }
-        return null;
+        return best;
     }
 
     private static Pose forAlliance(boolean red, double blueX, double blueY, Pose start) {
@@ -99,6 +105,8 @@ public final class ShootSpots {
         assert upwardCell(true, new int[] {34, 37}, new double[] {-5, 5}) == Boolean.TRUE : "red audience";
         assert upwardCell(true, new int[] {30, 31}, new double[] {-5, 5}) == Boolean.FALSE : "red rear";
         assert upwardCell(false, new int[] {41, 38, 42, 43}, new double[] {-5, 5, -8, -3}) == Boolean.FALSE : "ignores the far cell";
+        assert upwardCell(false, new int[] {38, 39, 42, 45}, new double[] {1, 3, -20, 20}) == Boolean.FALSE : "nearer cell wins";
+        assert upwardCell(false, new int[] {42, 45, 38, 39}, new double[] {-1, 1, -20, 20}) == Boolean.TRUE : "not audience-first";
         assert upwardCell(false, new int[] {41, 38}, new double[] {-5, 5}) == null : "only the far cell";
         assert upwardCell(false, new int[] {42}, new double[] {0}) == null : "one tag is not enough";
         assert upwardCell(false, new int[] {34, 37}, new double[] {-5, 5}) == null : "other alliance";

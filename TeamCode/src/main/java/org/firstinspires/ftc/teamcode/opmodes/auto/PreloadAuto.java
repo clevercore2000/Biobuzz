@@ -25,16 +25,17 @@ import org.firstinspires.ftc.teamcode.config.Constants;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.pedro.ShootSpots;
 import org.firstinspires.ftc.teamcode.sequences.ShootSequence;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
 
 import java.util.List;
 
 /**
  * Shoot the preloads, then park in the loading zone. TeleOp continues from where this ends.
  *
- * With camera: starts on either shoot spot. The tags can't be read from the wall, so it drives forward, looks for the
- * AprilTags of the hive cell in front (visible only while that cell faces up), drives back and shoots. Their IDs tell
- * the side; if there are none, it is the side whose cell faces down at match start (manual 10.3.1: blue audience,
- * red rear), and it shoots anyway after LOOK_S.
+ * With camera: starts on either shoot spot. The tags can't be read from the wall, so it drives forward (intake on),
+ * looks for the AprilTags of the hive cell in front (visible only while that cell faces up) for LOOK_S, then drives
+ * back (intake on) and shoots. Their IDs tell the side. If there are none, it is the side whose cell faces down at
+ * match start (manual 10.3.1: blue audience, red rear): it waits NO_TAGS_WAIT_S and parks without shooting.
  * Camera not working: shoots right away, but doesn't park, because the side is unknown.
  *
  * Without camera: starts on the side whose cell faces up at match start (blue rear, red audience), shoots at once.
@@ -105,23 +106,46 @@ public abstract class PreloadAuto extends LinearOpMode {
         follower.setPose(startPose());
         if (opModeIsActive() && useCamera && cameraWorks()) {
             looking = true;
+            ElapsedTime lookTimer = new ElapsedTime();
             schedule(sequential(
-                    instant(() -> step = "drive to look position"),
-                    race(follow(follower, line(startPose(), lookPose()).constant(startPose())), waitMs(SHORT_DRIVE_MS)),
-                    instant(() -> step = "look for tags"),
-                    waitUntil(() -> timer.seconds() > Constants.Auto.LOOK_S || !cameraWorks()
-                            || (visible != null && visibleTimer.seconds() >= Constants.Auto.TAG_STEADY_S)),
                     instant(() -> {
-                        decideSide();
-                        shoot.prepare();
-                        step = "drive back";
+                        step = "drive to look position";
+                        robot.intake.setState(Intake.State.ON);
                     }),
-                    waitMs(200), // drive off until the Pinpoint reports the new pose
-                    lazy(() -> race(follow(follower, line(lookPose(), startPose()).constant(startPose())), waitMs(SHORT_DRIVE_MS))),
-                    instant(() -> follower.hold(startPose())),
-                    waitMs(500), // stand still before shooting
-                    shootAll,
-                    lazy(() -> sideKnown ? park() : null)));
+                    race(follow(follower, line(startPose(), lookPose()).constant(startPose())), waitMs(SHORT_DRIVE_MS)),
+                    instant(() -> {
+                        step = "look for tags";
+                        robot.intake.setState(Intake.State.OFF);
+                        lookTimer.reset();
+                    }),
+                    waitUntil(() -> lookTimer.seconds() > Constants.Auto.LOOK_S || !cameraWorks()
+                            || (visible != null && visibleTimer.seconds() >= Constants.Auto.TAG_STEADY_S)),
+                    lazy(() -> visible == null && cameraWorks()
+                            // No tags: the cell in front faces down, so the guessed side is right. Don't shoot.
+                            ? sequential(
+                                    instant(() -> {
+                                        decideSide();
+                                        step = "no tags: waiting";
+                                    }),
+                                    waitMs((long) (Constants.Auto.NO_TAGS_WAIT_S * 1000)),
+                                    lazy(this::park))
+                            : sequential(
+                                    instant(() -> {
+                                        decideSide();
+                                        shoot.prepare();
+                                        robot.intake.setState(Intake.State.ON);
+                                        step = "drive back";
+                                    }),
+                                    waitMs(200), // drive off until the Pinpoint reports the new pose
+                                    // lazy: after decideSide(), which may have moved the pose to the other side
+                                    lazy(() -> race(follow(follower, line(lookPose(), startPose()).constant(startPose())), waitMs(SHORT_DRIVE_MS))),
+                                    instant(() -> {
+                                        robot.intake.setState(Intake.State.OFF);
+                                        follower.hold(startPose());
+                                    }),
+                                    waitMs(500), // stand still before shooting
+                                    shootAll,
+                                    lazy(() -> sideKnown ? park() : null)))));
         } else if (opModeIsActive()) {
             follower.hold(startPose());
             shoot.prepare();
@@ -161,7 +185,7 @@ public abstract class PreloadAuto extends LinearOpMode {
         Pose[] route = ShootSpots.parkRoute(red, audience);
         return sequential(
                 instant(() -> step = "park"),
-                follow(follower, line(route[0], route[1]).constant(route[0])),
+                follow(follower, line(follower.pose(), route[1]).constant(route[0])), // also from the look position
                 follow(follower, line(route[1], route[2]).constant(route[0])));
     }
 

@@ -41,8 +41,10 @@ public final class Constants {
     public static class Auto {
         /** Camera autos: drive this far forward (inches, 1 to 30) to read the hive tags, then back to shoot. */
         public static double LOOK_FORWARD_IN = 12;
-        /** Shoot anyway if no hive tag has been seen by then. */
-        public static double LOOK_S = 14;
+        /** Look for the hive tags this long after reaching the look position. */
+        public static double LOOK_S = 4;
+        /** No tags seen: wait this long more, then park without shooting. */
+        public static double NO_TAGS_WAIT_S = 5;
         /** The tag must stay visible this long, so a hive that is still tipping doesn't count. */
         public static double TAG_STEADY_S = 0.5;
         /** Stop shooting and go park, whatever happened. Must leave enough time for the drive. */

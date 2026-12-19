@@ -57,8 +57,8 @@ public final class Constants {
         public static double INTAKE_POWER = 1;
 
         /** Flower ramp servo positions (0..1), the same for both servos. Placeholders: tune live in Dashboard. */
-        public static double RAMP_CLOSED = 0.5;
-        public static double RAMP_OPEN = 0.6;
+        public static double RAMP_CLOSED = 0.8;
+        public static double RAMP_OPEN = 0.1;
         /** Added to ramp2 only, if the two servo horns don't sit at exactly the same angle. */
         public static double RAMP_2_TRIM = 0;
     }
@@ -113,13 +113,13 @@ public final class Constants {
 
         /** Blocker servo positions (0..1). Tune live in Dashboard. */
         public static double BLOCKER_OPEN = 0.85;
-        public static double BLOCKER_CLOSED = 0.95;
+        public static double BLOCKER_CLOSED = 0.97;
 
         /** Shoot sequence: how long the blocker stays open with intake + transfer feeding. */
-        public static double FEED_TIME_S = 1.5;
+        public static double FEED_TIME_S = 3.5;
         /** Shoot sequence: shortest wait between the shoot press and feeding, so the robot can stop. */
         public static double SETTLE_S = 0.25;
         /** Shoot sequence: give the drive back if feeding hasn't started this long after the shoot press. */
-        public static double SHOOT_TIMEOUT_S = 3;
+        public static double SHOOT_TIMEOUT_S = 0.25;
     }
 }

@@ -109,7 +109,7 @@ public final class ShootSpots {
             Pose[] route = parkRoute(red, audience);
             double heading = audience ? 90 : -90;
             assert same(route[0], red ? 60.5 : 83.5, audience ? 8.8 : 135.2, heading) : "starts on a shoot spot";
-            assert same(route[2], red ? 13 : 131, red ? 108 : 36, heading) : "ends in the loading zone";
+            assert same(route[2], red ? 10 : 134, red ? 108 : 36, heading) : "ends in the loading zone";
             for (int leg = 0; leg < 2; leg++) for (double t = 0; t <= 1; t += 0.01) {
                 double x = route[leg].x() + t * (route[leg + 1].x() - route[leg].x());
                 double y = route[leg].y() + t * (route[leg + 1].y() - route[leg].y());

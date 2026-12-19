@@ -6,6 +6,7 @@ import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
 import static com.pedropathing.ivy.commands.Commands.waitUntil;
+import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
@@ -42,6 +43,14 @@ public abstract class PreloadAuto extends LinearOpMode {
     /** No answer from the camera for this long means it isn't working. */
     private static final long CAMERA_TIMEOUT_MS = 1000;
 
+    /** The tags may drop out of the picture this long and still count as visible. */
+    private static final double DROPOUT_S = 0.3;
+    /**
+     * Time limit for the short drives to and from the look position. They only finish within 0.3 in of their end,
+     * which the wall or friction can prevent; without a limit the robot would never shoot.
+     */
+    private static final double SHORT_DRIVE_MS = 2000;
+
     private final boolean red, useCamera;
 
     private Follower follower;
@@ -51,7 +60,8 @@ public abstract class PreloadAuto extends LinearOpMode {
     private boolean looking = false, sideKnown = false;
     /** Side of the upward cell in front of the robot, null while none is visible. */
     private Boolean visible = null;
-    private final ElapsedTime visibleTimer = new ElapsedTime();
+    private final ElapsedTime visibleTimer = new ElapsedTime(), lastSeen = new ElapsedTime();
+    private String step = "";
 
     protected PreloadAuto(boolean red, boolean useCamera) {
         this.red = red;
@@ -83,24 +93,31 @@ public abstract class PreloadAuto extends LinearOpMode {
 
         ElapsedTime timer = new ElapsedTime();
         Command shootAll = sequential(
+                instant(() -> step = "shoot"),
                 // Asked again every loop, so SHOOT_TIMEOUT_S can't drop the shot. False once it has been fed.
                 waitUntil(() -> !shoot.shoot() || timer.seconds() > Constants.Auto.PARK_AT_S),
-                instant(shoot::cancel));
+                instant(() -> {
+                    shoot.cancel();
+                    step = "shooting over";
+                }));
 
         Scheduler.reset();
         follower.setPose(startPose());
         if (opModeIsActive() && useCamera && cameraWorks()) {
             looking = true;
             schedule(sequential(
-                    follow(follower, line(startPose(), lookPose()).constant(startPose())),
+                    instant(() -> step = "drive to look position"),
+                    race(follow(follower, line(startPose(), lookPose()).constant(startPose())), waitMs(SHORT_DRIVE_MS)),
+                    instant(() -> step = "look for tags"),
                     waitUntil(() -> timer.seconds() > Constants.Auto.LOOK_S || !cameraWorks()
                             || (visible != null && visibleTimer.seconds() >= Constants.Auto.TAG_STEADY_S)),
                     instant(() -> {
                         decideSide();
                         shoot.prepare();
+                        step = "drive back";
                     }),
                     waitMs(200), // drive off until the Pinpoint reports the new pose
-                    lazy(() -> follow(follower, line(lookPose(), startPose()).constant(startPose()))),
+                    lazy(() -> race(follow(follower, line(lookPose(), startPose()).constant(startPose())), waitMs(SHORT_DRIVE_MS))),
                     instant(() -> follower.hold(startPose())),
                     waitMs(500), // stand still before shooting
                     shootAll,
@@ -117,7 +134,7 @@ public abstract class PreloadAuto extends LinearOpMode {
             shoot.update(true);
             follower.update();
 
-            telemetry.addData("Time", "%.1f s", timer.seconds());
+            telemetry.addData("Step", "%s  (%.1f s)", step, timer.seconds());
             addStatus();
             shoot.addTelemetry(telemetry);
             robot.updateMechanisms(telemetry);
@@ -143,6 +160,7 @@ public abstract class PreloadAuto extends LinearOpMode {
     private Command park() {
         Pose[] route = ShootSpots.parkRoute(red, audience);
         return sequential(
+                instant(() -> step = "park"),
                 follow(follower, line(route[0], route[1]).constant(route[0])),
                 follow(follower, line(route[1], route[2]).constant(route[0])));
     }
@@ -174,6 +192,8 @@ public abstract class PreloadAuto extends LinearOpMode {
             }
             now = ShootSpots.upwardCell(red, ids, x);
         }
+        if (now != null) lastSeen.reset();
+        else if (lastSeen.seconds() < DROPOUT_S) return;
         if (now == null || !now.equals(visible)) visibleTimer.reset();
         visible = now;
     }

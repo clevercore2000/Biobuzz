@@ -48,12 +48,12 @@ All of them: robot against the wall on a shoot spot of its colour, facing the hi
 | **"Auto - Red Simple"** | audience side (60.5, 8.8) | same |
 | **"Auto - Blue Preload"**, **"Auto - Red Preload"** | either side | the camera works out the side and waits for the cell in front to be up |
 
-The Preload autos, depending on the camera:
-- **Hive tags visible:** shoots and parks.
-- **No tags:** takes it as the side whose cell is down (blue audience, red rear), waits until `LOOK_S` in case the partner tips the hive, then shoots anyway and parks.
-- **Camera not working:** shoots right away but doesn't park, because it doesn't know its side. Use the Simple auto instead.
+The Preload autos drive forward (`LOOK_FORWARD_IN`), read the tags, drive back and shoot:
+- **Hive tags visible:** goes back right away, shoots and parks.
+- **No tags:** takes it as the side whose cell is down (blue audience, red rear), waits until `LOOK_S` in case the partner tips the hive, then goes back, shoots anyway and parks. **If it was on the other side and just couldn't see the tags, it parks the wrong way, across the field.**
+- **Camera not working at START:** shoots right away but doesn't move or park. Use the Simple auto instead.
 
-**Check "Start" on the Driver Station after INIT.** If it shows the wrong side, the robot will park the wrong way: don't start that auto.
+The side isn't known before START, so it can't be checked during INIT. Test the camera at `LOOK_FORWARD_IN` before relying on it.
 
 The Limelight must be called `limelight`, with an AprilTag pipeline (36h11) in slot 0.
 **It drives in straight lines and doesn't see other robots.** Agree with your partner on start spots and on who parks first.

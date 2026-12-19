@@ -39,6 +39,8 @@ public final class Constants {
     /** Preload auto. Times in seconds since START; the autonomous period is 30 s. */
     @Config("Auto")
     public static class Auto {
+        /** Camera autos: drive this far forward (inches, 1 to 30) to read the hive tags, then back to shoot. */
+        public static double LOOK_FORWARD_IN = 12;
         /** Shoot anyway if no hive tag has been seen by then. */
         public static double LOOK_S = 14;
         /** The tag must stay visible this long, so a hive that is still tipping doesn't count. */

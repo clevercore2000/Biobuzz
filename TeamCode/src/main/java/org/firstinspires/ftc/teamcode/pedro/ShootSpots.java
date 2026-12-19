@@ -51,6 +51,11 @@ public final class ShootSpots {
         return new Pose[] {start, forAlliance(red, viaX, viaY, start), forAlliance(red, Auto.PARK_X, Auto.PARK_Y, start)};
     }
 
+    /** The same place relative to the robot's start, if it started on the other side: rotated by 180 degrees. */
+    public static Pose otherSide(Pose p, boolean red) {
+        return new Pose(2 * audience(red).x() - p.x(), FIELD - p.y(), p.heading() + Math.PI);
+    }
+
     /**
      * Which of our hive cells faces up in front of the camera: true = audience, false = rear, null = none.
      * Needs two tags of a cell with the lowest ID on the left. The far cell can also be in view, but reversed.
@@ -84,6 +89,10 @@ public final class ShootSpots {
 
         assert same(nearest(new Pose(80, 60), false), 83.5, 8.8, 90) : "nearest audience";
         assert same(nearest(new Pose(80, 84), false), 83.5, 135.2, -90) : "nearest rear";
+
+        assert same(otherSide(audience(false), false), 83.5, 135.2, -90) : "blue start on the other side";
+        assert same(otherSide(rear(true), true), 60.5, 8.8, 90) : "red start on the other side";
+        assert same(otherSide(new Pose(84.5, 20.8, Math.toRadians(95)), false), 82.5, 123.2, -85) : "after driving forward";
 
         assert upwardCell(false, new int[] {43, 42, 45}, new double[] {-5, -9, 6}) == Boolean.FALSE : "blue rear";
         assert upwardCell(false, new int[] {38, 39}, new double[] {-5, 5}) == Boolean.TRUE : "blue audience";

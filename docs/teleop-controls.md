@@ -15,14 +15,15 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 
 | Gamepad 2 - operator | |
 |---|---|
-| Square (X) | prepare the shooter; press again to cancel |
-| Triangle (Y) | lock the drive and shoot |
+| **Square (X)** | **PREPARE:** spin up, park when close; press again to cancel |
+| **Triangle (Y)** | **FIRE:** lock the drive and feed |
 | Circle (B, hold) | reverse the intake: clear a jam, spit out extras |
 | Options (Start) | parking assist on / off |
 
 | Rumble | Meaning |
 |---|---|
-| 1 short | shooter ready |
+| 1 short | ready to fire: shooter at speed and, if parking, in position |
+| light buzz (operator) | Fire pressed without Prepare: nothing happens |
 | 2 blips | the robot took over and is parking |
 | 1 long | 60 s left: nectar may go into flowers |
 | 3 blips | 20 s left: go park |
@@ -35,13 +36,13 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 
 ## How shooting works
 
-1. The operator presses **Square** on the way to the hive. The shooter spins up.
+1. The operator presses **Square** (Prepare) on the way to the hive. The shooter spins up.
 2. Within the margin of a shoot spot, the robot parks itself and holds there. Further away, the driver keeps driving and the robot takes over on entering the margin.
-3. The operator presses **Triangle**. The sticks are ignored until the shot is over. Feeding starts once the shooter is at speed and the robot is in position, runs for 1.5 s, then everything stops.
+3. The operator presses **Triangle** (Fire). The sticks are ignored until the shot is over. If Prepare has finished, feeding starts right away; if not, the robot remembers the press and fires when it has. Feeding runs for 1.5 s, then everything stops.
 
 - **Driver wants control back** before Triangle: let go of the sticks, then move one.
 - **Abort at any time:** Square.
-- **Triangle away from a spot** shoots from where the robot is. Triangle without Square spins up first.
+- **Fire never spins up or parks.** Without Prepare it only buzzes. If the robot isn't parking (outside the margin, or the driver took control back), it holds where it is and fires from there.
 - **No shot after 3 s:** the sticks unlock and the shooter keeps spinning. Press Triangle to try again.
 - **Robot parks in the wrong place:** its position has drifted. Press Options to switch the assist off, or stand on a spot and press Share.
 
@@ -51,7 +52,7 @@ Spots (inches, Pedro coordinates): blue (83.5, 8.8) and (83.5, 135.2); red is th
 
 - **The driver's thumbs never leave the sticks.** Intake and slow drive are under the index fingers.
 - **The driver runs the intake**, because collecting is steering into things.
-- **The operator's two main buttons are one story:** Square = get ready, Triangle = go.
+- **The operator's two main buttons are one story:** Square = get ready, Triangle = go. Each does only its own job.
 - **Pressing early is fine.** The robot waits for speed and position, so nobody has to watch numbers.
 - **Rumble instead of the screen,** so both drivers can keep their eyes on the field.
 - **Every automatic step has a way out:** sticks, Square, the timeout and the assist switch.

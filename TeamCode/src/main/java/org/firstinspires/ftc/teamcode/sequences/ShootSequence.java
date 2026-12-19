@@ -42,12 +42,17 @@ public class ShootSequence {
         state = State.SPINNING_UP;
     }
 
-    /** Feed as soon as the shooter is at speed and the robot is in position. Spins up first if needed. */
-    public void shoot() {
-        if (shotRequested) return;
-        prepare();
-        shotRequested = true;
-        requestTimer.reset();
+    /**
+     * Feed as soon as the shooter is at speed and the robot is in position.
+     * @return false if prepare() wasn't called first, so nothing will happen
+     */
+    public boolean shoot() {
+        if (state == State.IDLE) return false;
+        if (!shotRequested) {
+            shotRequested = true;
+            requestTimer.reset();
+        }
+        return true;
     }
 
     /** Abort at any point: shooter off, intake/transfer off, blocker closed. */

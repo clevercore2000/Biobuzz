@@ -22,8 +22,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  * Shared TeleOp setup and control scheme. Full guide: docs/teleop-controls.md
  *
  * Driver (always gamepad1)              Operator (subclasses choose the gamepad)
- *   Sticks         drive, strafe, turn    Square    prepare shooter / cancel
- *   Right trigger  intake (hold)          Triangle  lock the drive and shoot
+ *   Sticks         drive, strafe, turn    Square    PREPARE: spin up + park / cancel
+ *   Right trigger  intake (hold)          Triangle  FIRE: lock the drive and feed
  *   Left bumper    slow drive (hold)      Circle    reverse intake + transfer (hold)
  *   Share          robot is on the        Options   parking assist on / off
  *                  nearest shoot spot
@@ -138,7 +138,8 @@ public abstract class BaseTeleOp extends LinearOpMode {
                 declined = false;
             }
         }
-        if (gp.triangleWasPressed()) shootSequence.shoot();
+        // Fire only fires. Not prepared: light buzz, nothing else happens.
+        if (gp.triangleWasPressed() && !shootSequence.shoot()) gp.rumble(0.3, 0.3, 400);
         if (gp.optionsWasPressed()) assist = !assist && assistAvailable();
 
         // While the sequence is feeding it owns the intake and transfer.
@@ -192,11 +193,12 @@ public abstract class BaseTeleOp extends LinearOpMode {
             Pose spot = ShootSpots.inRange(follower.pose(), red);
             if (spot == null) declined = false;
 
-            if (spot != null && (shooting || !declined)) {
+            if (spot != null && !declined) {
                 goTo(spot);
                 rumbleBoth(2);
+                readyRumbled = false; // signal ready again once parked
             } else if (shooting) {
-                goTo(follower.pose()); // not near a spot: shoot from here
+                goTo(follower.pose()); // not parking: hold and fire from here
             }
         } else if (!shooting) {
             if (!sticksMoved) {
@@ -232,7 +234,8 @@ public abstract class BaseTeleOp extends LinearOpMode {
     private void rumbleCues() {
         if (!shootSequence.isActive()) {
             readyRumbled = false;
-        } else if (!readyRumbled && shootSequence.getState() == ShootSequence.State.READY) {
+        } else if (!readyRumbled && shootSequence.getState() == ShootSequence.State.READY
+                && inPosition()) {
             readyRumbled = true;
             rumbleBoth(1);
         }

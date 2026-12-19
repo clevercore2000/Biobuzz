@@ -42,12 +42,11 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 
 Waits for the AprilTag of the hive cell in front, shoots the 4 preloads, parks in the loading zone.
 
-1. Robot against the wall, facing the hive, 4 pollen loaded. The start spot is fixed, because only these cells face up at match start (manual 10.3.1):
-   - **Blue: rear side** (83.5, 135.2), far from the audience.
-   - **Red: audience side** (60.5, 8.8).
-2. INIT. **Starting anywhere else makes the robot drive the wrong way.**
-3. Check Start, Pose and Hive tag on the Driver Station.
+1. Robot against the wall on either shoot spot of its colour, facing the hive, 4 pollen loaded. Scoring right away works only from **blue rear** and **red audience**: only those cells face up at match start (manual 10.3.1).
+2. INIT. The camera works out the side: hive tags visible = the side that is up, no tags = the other one.
+3. **Check "Start" on the Driver Station.** If it shows the wrong side, the robot will drive the wrong way: don't start the auto, fix the camera first.
 
+Camera not connected: the robot stays where it is.
 No tag after `LOOK_S`: it keeps the pollen and parks. At `PARK_AT_S` it parks whatever happens. Both are in Dashboard under `Auto`.
 The Limelight must be called `limelight`, with an AprilTag pipeline (36h11) in slot 0.
 **It drives in straight lines and doesn't see other robots.** Agree with your partner on start spots and on who parks first.

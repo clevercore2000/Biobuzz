@@ -42,12 +42,33 @@ public final class ShootSpots {
 
     /**
      * Preload auto: start, a point clear of the hive and flowers, and the parking spot in the loading zone.
-     * Blue starts on the rear side, red on the audience side: those cells face up at match start.
      * Unlike the shoot spots, the loading zones are not mirrored: red's field side is blue's rotated by 180 degrees.
      */
-    public static Pose[] parkRoute(boolean red) {
-        Pose start = red ? audience(true) : rear(false);
-        return new Pose[] {start, forAlliance(red, 115, 114, start), forAlliance(red, Auto.PARK_X, Auto.PARK_Y, start)};
+    public static Pose[] parkRoute(boolean red, boolean audience) {
+        Pose start = audience ? audience(red) : rear(red);
+        boolean nearZone = audience != red;
+        double viaX = nearZone ? ShootSpot.X : 115, viaY = nearZone ? 24 : 114;
+        return new Pose[] {start, forAlliance(red, viaX, viaY, start), forAlliance(red, Auto.PARK_X, Auto.PARK_Y, start)};
+    }
+
+    /**
+     * Which of our hive cells faces up in front of the camera: true = audience, false = rear, null = none.
+     * Needs two tags of a cell with the lowest ID on the left. The far cell can also be in view, but reversed.
+     *
+     * @param x horizontal position of each tag in the picture, larger = further right
+     */
+    public static Boolean upwardCell(boolean red, int[] ids, double[] x) {
+        for (boolean audience : new boolean[] {true, false}) {
+            int first = red ? (audience ? 34 : 30) : (audience ? 38 : 42); // manual 9.9, four IDs per cell
+            int low = -1, high = -1;
+            for (int i = 0; i < ids.length; i++) {
+                if (ids[i] < first || ids[i] >= first + 4) continue;
+                if (low < 0 || ids[i] < ids[low]) low = i;
+                if (high < 0 || ids[i] > ids[high]) high = i;
+            }
+            if (low != high && x[low] < x[high]) return audience;
+        }
+        return null;
     }
 
     private static Pose forAlliance(boolean red, double blueX, double blueY, Pose start) {
@@ -64,10 +85,21 @@ public final class ShootSpots {
         assert same(nearest(new Pose(80, 60), false), 83.5, 8.8, 90) : "nearest audience";
         assert same(nearest(new Pose(80, 84), false), 83.5, 135.2, -90) : "nearest rear";
 
-        for (boolean red : new boolean[] {true, false}) {
-            Pose[] route = parkRoute(red);
-            double heading = red ? 90 : -90;
-            assert same(route[0], red ? 60.5 : 83.5, red ? 8.8 : 135.2, heading) : "starts on a shoot spot";
+        assert upwardCell(false, new int[] {43, 42, 45}, new double[] {-5, -9, 6}) == Boolean.FALSE : "blue rear";
+        assert upwardCell(false, new int[] {38, 39}, new double[] {-5, 5}) == Boolean.TRUE : "blue audience";
+        assert upwardCell(true, new int[] {34, 37}, new double[] {-5, 5}) == Boolean.TRUE : "red audience";
+        assert upwardCell(true, new int[] {30, 31}, new double[] {-5, 5}) == Boolean.FALSE : "red rear";
+        assert upwardCell(false, new int[] {41, 38, 42, 43}, new double[] {-5, 5, -8, -3}) == Boolean.FALSE : "ignores the far cell";
+        assert upwardCell(false, new int[] {41, 38}, new double[] {-5, 5}) == null : "only the far cell";
+        assert upwardCell(false, new int[] {42}, new double[] {0}) == null : "one tag is not enough";
+        assert upwardCell(false, new int[] {34, 37}, new double[] {-5, 5}) == null : "other alliance";
+        assert upwardCell(false, new int[0], new double[0]) == null : "no tags";
+
+        for (int i = 0; i < 4; i++) {
+            boolean red = i < 2, audience = i % 2 == 0;
+            Pose[] route = parkRoute(red, audience);
+            double heading = audience ? 90 : -90;
+            assert same(route[0], red ? 60.5 : 83.5, audience ? 8.8 : 135.2, heading) : "starts on a shoot spot";
             assert same(route[2], red ? 13 : 131, red ? 108 : 36, heading) : "ends in the loading zone";
             for (int leg = 0; leg < 2; leg++) for (double t = 0; t <= 1; t += 0.01) {
                 double x = route[leg].x() + t * (route[leg + 1].x() - route[leg].x());

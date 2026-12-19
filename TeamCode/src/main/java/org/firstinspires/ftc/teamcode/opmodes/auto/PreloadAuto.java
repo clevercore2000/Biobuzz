@@ -22,27 +22,30 @@ import org.firstinspires.ftc.teamcode.config.HardwareNames;
 import org.firstinspires.ftc.teamcode.pedro.ShootSpots;
 import org.firstinspires.ftc.teamcode.sequences.ShootSequence;
 
+import java.util.List;
+
 /**
  * Wait for the AprilTags of the hive cell in front of the robot (visible only while that cell faces up),
  * shoot the preloads, then park in the loading zone. No tag: keep the preloads and park.
  *
- * Starts on the shoot spot whose cell faces up at match start (manual 10.3.1): blue rear, red audience.
+ * Starts on either shoot spot of the alliance. The tags tell which one: their IDs if they are visible, and if
+ * they never are, the side whose cell faces down at match start (manual 10.3.1: blue audience, red rear).
+ * Camera not working: the side is unknown, so the robot stays where it is.
  * TeleOp continues from where this ends.
  */
 public abstract class PreloadAuto extends LinearOpMode {
-    /** An older camera result means the camera stopped answering. */
-    private static final long MAX_STALENESS_MS = 250;
-
     private final boolean red;
-    private final Pose[] route;
 
     private Follower follower;
     private Limelight3A limelight;
-    private final ElapsedTime tagTimer = new ElapsedTime();
+    /** The side the robot is on, as far as known. */
+    private boolean audience;
+    /** Side of the upward cell in front of the robot, null while none is visible. */
+    private Boolean visible = null;
+    private final ElapsedTime visibleTimer = new ElapsedTime();
 
     protected PreloadAuto(boolean red) {
         this.red = red;
-        route = ShootSpots.parkRoute(red);
     }
 
     @Override
@@ -55,48 +58,59 @@ public abstract class PreloadAuto extends LinearOpMode {
         limelight.pipelineSwitch(0);
         limelight.start();
 
-        follower.setPose(route[0]);
         sleep(500); // let the Pinpoint settle, like the Pedro tests
-        follower.setPose(route[0]);
+        setSide(!red);
 
         while (opModeInInit()) {
+            look();
+            setSide(visible != null ? visible : !red);
             follower.update();
             addStatus();
             telemetry.update();
         }
 
-        if (opModeIsActive()) {
+        // Start over: the robot may have been moved during INIT.
+        visible = null;
+        setSide(!red);
+        ElapsedTime timer = new ElapsedTime();
+
+        // The drive stays idle until the side is known.
+        while (opModeIsActive() && timer.seconds() < Constants.Auto.LOOK_S
+                && !(visible != null && visibleTimer.seconds() >= Constants.Auto.TAG_STEADY_S)) {
+            look();
+            follower.update();
+            addStatus();
+            robot.updateMechanisms(telemetry);
+            telemetry.update();
+        }
+
+        Scheduler.reset();
+        if (opModeIsActive() && (visible != null || limelight.isConnected())) {
+            if (visible != null) {
+                audience = visible;
+                shoot.prepare();
+            }
+            Pose[] route = ShootSpots.parkRoute(red, audience);
             follower.setPose(route[0]);
             follower.hold(route[0]);
-            tagTimer.reset();
-            ElapsedTime timer = new ElapsedTime();
-            boolean[] shooting = {false};
-
-            Scheduler.reset();
             schedule(sequential(
-                    waitUntil(() -> {
-                        shooting[0] = tagTimer.seconds() >= Constants.Auto.TAG_STEADY_S;
-                        return shooting[0] || timer.seconds() > Constants.Auto.LOOK_S;
-                    }),
-                    instant(() -> { if (shooting[0]) shoot.prepare(); }),
                     // Asked again every loop, so SHOOT_TIMEOUT_S can't drop the shot. False once it has been fed.
                     waitUntil(() -> !shoot.shoot() || timer.seconds() > Constants.Auto.PARK_AT_S),
                     instant(shoot::cancel),
                     follow(follower, line(route[0], route[1]).constant(route[0])),
                     follow(follower, line(route[1], route[2]).constant(route[0]))));
+        }
 
-            while (opModeIsActive()) {
-                if (!seesTag()) tagTimer.reset();
-                Scheduler.execute();
-                shoot.update(true);
-                follower.update();
+        while (opModeIsActive()) {
+            Scheduler.execute();
+            shoot.update(true);
+            follower.update();
 
-                telemetry.addData("Time", "%.1f s", timer.seconds());
-                addStatus();
-                shoot.addTelemetry(telemetry);
-                robot.updateMechanisms(telemetry);
-                telemetry.update();
-            }
+            telemetry.addData("Time", "%.1f s", timer.seconds());
+            addStatus();
+            shoot.addTelemetry(telemetry);
+            robot.updateMechanisms(telemetry);
+            telemetry.update();
         }
         Scheduler.reset();
         limelight.stop();
@@ -105,21 +119,35 @@ public abstract class PreloadAuto extends LinearOpMode {
         robot.stop();
     }
 
-    /** A tag of our cell in front of the robot. The far cell has other IDs, so it doesn't count. */
-    private boolean seesTag() {
+    private void setSide(boolean audience) {
+        this.audience = audience;
+        follower.setPose(ShootSpots.parkRoute(red, audience)[0]);
+    }
+
+    /** Update which upward cell is visible, and since when. */
+    private void look() {
+        Boolean now = null;
         LLResult result = limelight.getLatestResult();
-        if (result == null || !result.isValid() || result.getStaleness() > MAX_STALENESS_MS) return false;
-        int first = red ? 34 : 42; // manual 9.9: red audience 34-37, blue rear 42-45
-        for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
-            if (tag.getFiducialId() >= first && tag.getFiducialId() < first + 4) return true;
+        if (limelight.isConnected() && result.isValid()) {
+            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+            int[] ids = new int[tags.size()];
+            double[] x = new double[tags.size()];
+            for (int i = 0; i < ids.length; i++) {
+                ids[i] = tags.get(i).getFiducialId();
+                x[i] = tags.get(i).getTargetXDegrees();
+            }
+            now = ShootSpots.upwardCell(red, ids, x);
         }
-        return false;
+        if (now == null || !now.equals(visible)) visibleTimer.reset();
+        visible = now;
     }
 
     private void addStatus() {
         Pose p = follower.pose();
-        telemetry.addData("Start", red ? "RED, AUDIENCE side" : "BLUE, REAR side (far from the audience)");
+        telemetry.addData("Camera", !limelight.isConnected() ? "NOT CONNECTED: will not move"
+                : visible != null ? "sees the hive tags" : "no hive tags");
+        telemetry.addData("Start", "%s, %s", red ? "RED" : "BLUE",
+                audience ? "AUDIENCE side" : "REAR side (far from the audience)");
         telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f", p.x(), p.y(), Math.toDegrees(p.heading()));
-        telemetry.addData("Hive tag", seesTag() ? "visible" : "NOT visible");
     }
 }

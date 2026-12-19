@@ -4,6 +4,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.Robot;
@@ -28,6 +29,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  * "front target", "front measured", "back target" and "back measured"
  * (also "front power", "back power" and "battery").
  */
+@Disabled
 @TeleOp(name = "Test - One Gamepad", group = "Test")
 public class RobotTestOneGamepad extends LinearOpMode {
     private Robot robot;

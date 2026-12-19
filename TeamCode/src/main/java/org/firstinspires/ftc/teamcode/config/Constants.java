@@ -36,6 +36,20 @@ public final class Constants {
         public static double MAX_SPEED_IN_S = 3;
     }
 
+    /** Preload auto. Times in seconds since START; the autonomous period is 30 s. */
+    @Config("Auto")
+    public static class Auto {
+        /** Park without shooting if no hive tag has been seen by then. */
+        public static double LOOK_S = 14;
+        /** The tag must stay visible this long, so a hive that is still tipping doesn't count. */
+        public static double TAG_STEADY_S = 0.5;
+        /** Stop shooting and go park, whatever happened. Must leave enough time for the drive. */
+        public static double PARK_AT_S = 22;
+        /** Parking spot for blue, partly inside the loading zone (x above 133, y 24 to 48). Red is rotated by 180 degrees. */
+        public static double PARK_X = 131;
+        public static double PARK_Y = 36;
+    }
+
     @Config("Intake")
     public static class Intake {
         public static double INTAKE_POWER = 1;

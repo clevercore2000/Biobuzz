@@ -10,11 +10,13 @@ import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
 /** Blue alliance AUTO for Blue rear, drawn in the BIOBUZZ simulator with "Draw a path" (Pedro Pathing 3 + Ivy). */
+@Disabled
 @Autonomous(name = "BlueRear", group = "BIOBUZZ")
 public class BlueRear extends OpMode {
     private Follower follower;

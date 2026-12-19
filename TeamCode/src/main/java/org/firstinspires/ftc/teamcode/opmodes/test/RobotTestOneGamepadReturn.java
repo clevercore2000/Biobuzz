@@ -9,6 +9,7 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.Gamepad;
 
 import org.firstinspires.ftc.teamcode.Robot;
@@ -41,6 +42,7 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  * because the Follower writes the drive motors on every update.
  */
 @Config("ReturnToStart")
+@Disabled
 @TeleOp(name = "Test - One Gamepad + Return", group = "Test")
 public class RobotTestOneGamepadReturn extends LinearOpMode {
     /** Where the robot is placed before INIT. Default: BlueAud start. */

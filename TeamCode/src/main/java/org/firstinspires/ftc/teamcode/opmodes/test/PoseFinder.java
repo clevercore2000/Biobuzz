@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.opmodes.test;
 import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.util.RobotLog;
 
@@ -26,6 +27,7 @@ import java.util.List;
  *   back / share     reset pose to the start pose
  */
 @Config("PoseFinder")
+@Disabled
 @TeleOp(name = "Test - Pose Finder", group = "Test")
 public class PoseFinder extends BaseTeleOp {
     /** Pose the robot is placed at before INIT. Leave at 0 to measure from wherever it starts. */

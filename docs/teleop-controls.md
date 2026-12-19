@@ -1,6 +1,7 @@
 # TeleOp controls
 
-Two drivers: **"TeleOp - Two Drivers"**. Backup: **"TeleOp - One Driver"**, same buttons, all on gamepad 1.
+Two drivers: **"TeleOp - Two Drivers"**.
+Backup, deactivated: "TeleOp - One Driver", same buttons, all on gamepad 1. Remove `@Disabled` in `OneDriverTeleOp` to use it.
 Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 
 ## Driver card
@@ -36,6 +37,18 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
    **Without an auto** (practice): place the robot at the start pose before START. Every run starts from there.
 2. Check **Alliance** and **Pose** on the Driver Station. D-pad left = blue, right = red.
 3. Wrong pose after an auto, or TeleOp restarted mid-match? Put the robot on a shoot spot, facing the hive, and press Share.
+
+## Autonomous: "Auto - Blue Preload" / "Auto - Red Preload"
+
+Waits for the AprilTag of the hive cell in front, shoots the 4 preloads, parks in the loading zone.
+
+1. Robot against the wall on a shoot spot, facing the hive, 4 pollen loaded.
+2. INIT, then D-pad on gamepad 1: **up = rear side, down = audience side**. At match start only **blue rear** and **red audience** face an upward cell (manual 10.3.1); these are the defaults. On the other two the robot can only shoot after the hive has been tipped.
+3. Check Start, Pose and Hive tag on the Driver Station.
+
+No tag after `LOOK_S`: it keeps the pollen and parks. At `PARK_AT_S` it parks whatever happens. Both are in Dashboard under `Auto`.
+The Limelight must be called `limelight`, with an AprilTag pipeline (36h11) in slot 0.
+**It drives in straight lines and doesn't see other robots.** Agree with your partner on start spots and on who parks first.
 
 ## How shooting works
 

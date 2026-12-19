@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode.pedro;
 import com.pedropathing.math.Pose;
 import com.pedropathing.utils.Angle;
 
+import org.firstinspires.ftc.teamcode.config.Constants.Auto;
 import org.firstinspires.ftc.teamcode.config.Constants.ShootSpot;
 
 /**
@@ -39,6 +40,21 @@ public final class ShootSpots {
                 ? spot : null;
     }
 
+    /**
+     * Start, a point clear of the hive and flowers, and the parking spot in the loading zone. Heading stays the same.
+     * Unlike the shoot spots, the loading zones are not mirrored: red's field side is blue's rotated by 180 degrees.
+     */
+    public static Pose[] parkRoute(boolean red, boolean audience) {
+        Pose start = audience ? audience(red) : rear(red);
+        boolean nearZone = audience != red;
+        double viaX = nearZone ? ShootSpot.X : 115, viaY = nearZone ? 24 : 114;
+        return new Pose[] {start, forAlliance(red, viaX, viaY, start), forAlliance(red, Auto.PARK_X, Auto.PARK_Y, start)};
+    }
+
+    private static Pose forAlliance(boolean red, double blueX, double blueY, Pose start) {
+        return new Pose(red ? FIELD - blueX : blueX, red ? FIELD - blueY : blueY, start.heading());
+    }
+
     /** Self-check, run off the robot with the compiled classes and Pedro core on the classpath (java -ea). */
     public static void main(String[] args) {
         assert same(audience(false), 83.5, 8.8, 90) : "blue audience";
@@ -48,6 +64,28 @@ public final class ShootSpots {
 
         assert same(nearest(new Pose(80, 60), false), 83.5, 8.8, 90) : "nearest audience";
         assert same(nearest(new Pose(80, 84), false), 83.5, 135.2, -90) : "nearest rear";
+
+        for (int i = 0; i < 4; i++) {
+            boolean red = i < 2, audience = i % 2 == 0;
+            Pose[] route = parkRoute(red, audience);
+            double heading = audience ? 90 : -90;
+            assert same(route[0], red ? 60.5 : 83.5, audience ? 8.8 : 135.2, heading) : "starts on a shoot spot";
+            assert same(route[2], red ? 13 : 131, red ? 108 : 36, heading) : "ends in the loading zone";
+            for (int leg = 0; leg < 2; leg++) for (double t = 0; t <= 1; t += 0.01) {
+                double x = route[leg].x() + t * (route[leg + 1].x() - route[leg].x());
+                double y = route[leg].y() + t * (route[leg + 1].y() - route[leg].y());
+                assert red ? x <= 63 : x >= 81 : "stays on its own half"; // robot up to 18 in wide
+                // Hive frame: 49.5 x 39 in around the center; 9 in is half an 18 in robot.
+                assert Math.abs(x - 72) > 24.75 + 9 || Math.abs(y - 72) > 19.5 + 9 : "clears the hive";
+                // Flowers on the walls, about 6 x 6 in (measured on manual figure 9-2).
+                double[][] flowers = {{96, 0}, {48, 144}, {0, 48}, {144, 96}};
+                for (double[] f : flowers) {
+                    boolean onSideWall = f[0] == 0 || f[0] == 144;
+                    assert Math.abs(x - f[0]) > 9 + (onSideWall ? 6 : 3)
+                            || Math.abs(y - f[1]) > 9 + (onSideWall ? 3 : 6) : "clears the flowers";
+                }
+            }
+        }
 
         ShootSpot.AUDIENCE_MARGIN_IN = 10;
         ShootSpot.REAR_MARGIN_IN = 20;

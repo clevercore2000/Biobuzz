@@ -21,14 +21,17 @@ public final class Constants {
     /** Where TeleOp parks to shoot. Pedro coordinates (inches, degrees), see pedro.ShootSpots. */
     @Config("ShootSpot")
     public static class ShootSpot {
-        /** Blue, audience side. The rear side and both red spots are mirrored from this. */
+        /** Blue start pose, audience side. The rear side and both red spots are mirrored from this. */
         public static double X = 83.5;
         public static double Y = 8.8;
         public static double HEADING_DEG = 90;
 
-        /** The Follower takes over when the robot is this close to the spot on that side of the hive. */
-        public static double AUDIENCE_MARGIN_IN = 24;
-        public static double REAR_MARGIN_IN = 24;
+        /**
+         * The Follower takes over when the robot is this close to the spot on that side of the hive.
+         * It drives there in a straight line and doesn't see obstacles.
+         */
+        public static double AUDIENCE_MARGIN_IN = 48;
+        public static double REAR_MARGIN_IN = 48;
 
         /** In position (feeding may start) when within all three of these. */
         public static double TOLERANCE_IN = 1.5;
@@ -98,6 +101,6 @@ public final class Constants {
         /** Shoot sequence: shortest wait between the shoot press and feeding, so the robot can stop. */
         public static double SETTLE_S = 0.25;
         /** Shoot sequence: give the drive back if feeding hasn't started this long after the shoot press. */
-        public static double SHOOT_TIMEOUT_S = 3;
+        public static double SHOOT_TIMEOUT_S = 5;
     }
 }

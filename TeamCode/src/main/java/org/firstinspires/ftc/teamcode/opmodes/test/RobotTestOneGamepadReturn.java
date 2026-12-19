@@ -100,6 +100,7 @@ public class RobotTestOneGamepadReturn extends LinearOpMode {
         follower.stop();
         follower.update();
         robot.stop();
+        Constants.lastPose = null; // only autos hand their pose to TeleOp
     }
 
     private void handleChassis(Gamepad gp) {

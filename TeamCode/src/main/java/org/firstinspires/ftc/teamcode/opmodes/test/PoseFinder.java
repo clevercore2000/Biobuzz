@@ -47,14 +47,7 @@ public class PoseFinder extends BaseTeleOp {
     }
 
     @Override
-    public void runOpMode() {
-        super.runOpMode();
-        // These coordinates are only valid in this OpMode, so don't hand them to the next one.
-        org.firstinspires.ftc.teamcode.pedro.Constants.lastPose = null;
-    }
-
-    @Override
-    protected Pose startPose(Pose lastPose) { return startPose(); }
+    protected Pose startPose(Pose autoPose) { return startPose(); }
 
     @Override
     protected void fixPosition() { follower.setPose(startPose()); }

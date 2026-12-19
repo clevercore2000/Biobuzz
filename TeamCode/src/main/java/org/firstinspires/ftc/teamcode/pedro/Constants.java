@@ -78,7 +78,7 @@ public class Constants {
             }
     );
 
-    /** Latest pose of any Follower from create(), so TeleOp can continue where autonomous ended. Null if unknown. */
+    /** Latest pose of any Follower from create(), so TeleOp can continue where autonomous ended. TeleOps clear it. */
     public static volatile Pose lastPose = null;
 
     public static Follower create(HardwareMap h) {

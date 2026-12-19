@@ -9,7 +9,7 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 |---|---|
 | Left stick | drive / strafe |
 | Right stick | turn |
-| Right trigger (hold) | intake |
+| Right trigger (hold) | intake (works on both gamepads) |
 | Left bumper (hold) | slow drive |
 | Share (Back) | "I'm standing on the nearest shoot spot": fixes the position |
 
@@ -17,6 +17,7 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 |---|---|
 | **Square (X)** | **PREPARE:** spin up, park when close; press again to cancel |
 | **Triangle (Y)** | **FIRE:** lock the drive and feed |
+| Right trigger (hold) | intake (works on both gamepads) |
 | Circle (B, hold) | reverse the intake: clear a jam, spit out extras |
 | Options (Start) | parking assist on / off |
 
@@ -30,9 +31,10 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 
 ## Before the match
 
-1. INIT the TeleOp after autonomous. Don't move the robot by hand in between: it continues from where autonomous ended.
+1. **After an auto:** INIT the TeleOp without moving the robot by hand. It continues from where the auto ended.
+   **Without an auto** (practice): place the robot at the start pose before START. Every run starts from there.
 2. Check **Alliance** and **Pose** on the Driver Station. D-pad left = blue, right = red.
-3. Wrong pose? Put the robot on a shoot spot, facing the hive, and press Share.
+3. Wrong pose after an auto, or TeleOp restarted mid-match? Put the robot on a shoot spot, facing the hive, and press Share.
 
 ## How shooting works
 
@@ -40,13 +42,17 @@ Code: `BaseTeleOp`. Names are PlayStation; Xbox names in brackets.
 2. Within the margin of a shoot spot, the robot parks itself and holds there. Further away, the driver keeps driving and the robot takes over on entering the margin.
 3. The operator presses **Triangle** (Fire). The sticks are ignored until the shot is over. If Prepare has finished, feeding starts right away; if not, the robot remembers the press and fires when it has. Feeding runs for 1.5 s, then everything stops.
 
-- **Driver wants control back** before Triangle: let go of the sticks, then move one.
-- **Abort at any time:** Square.
+- **Driver wants control back** before Triangle: let go of the sticks, then push one clearly (more than halfway). A light touch doesn't interrupt parking.
+- **Park again** after the driver took over: Square.
+- **Abort:** Square. After a takeover the first press parks again, the second aborts.
+- **Not parking?** The "Parking" line on the Driver Station says why, and how far the spot is.
 - **Fire never spins up or parks.** Without Prepare it only buzzes. If the robot isn't parking (outside the margin, or the driver took control back), it holds where it is and fires from there.
-- **No shot after 3 s:** the sticks unlock and the shooter keeps spinning. Press Triangle to try again.
+- **No shot after 5 s:** the sticks unlock and the shooter keeps spinning. Press Triangle to try again.
 - **Robot parks in the wrong place:** its position has drifted. Press Options to switch the assist off, or stand on a spot and press Share.
 
-Spots (inches, Pedro coordinates): blue (83.5, 8.8) and (83.5, 135.2); red is the same at x = 60.5.
+Spots: the start pose and its mirror on the other side of the hive. Blue (83.5, 8.8) and (83.5, 135.2); red is the same at x = 60.5 (inches, Pedro coordinates). The robot parks within 48 in of the spot in its half.
+
+**The robot drives there in a straight line and doesn't see the hive or other robots.** Make sure the way is clear.
 
 ## Why it is laid out like this
 

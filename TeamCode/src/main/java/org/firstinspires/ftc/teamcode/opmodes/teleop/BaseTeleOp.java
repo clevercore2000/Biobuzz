@@ -23,11 +23,16 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
  *
  * Driver (always gamepad1)              Operator (subclasses choose the gamepad)
  *   Sticks         drive, strafe, turn    Square    PREPARE: spin up + park / cancel
- *   Right trigger  intake (hold)          Triangle  FIRE: lock the drive and feed
+ *   Right trigger  intake (hold, either   Triangle  FIRE: lock the drive and feed
+ *                  gamepad)
  *   Left bumper    slow drive (hold)      Circle    reverse intake + transfer (hold)
  *   Share          robot is on the        Options   parking assist on / off
  *                  nearest shoot spot
  * During INIT, gamepad1 D-pad left = blue, right = red.
+ *
+ * Place the robot at the start pose before INIT: it is the position reference, and that pose and its mirror
+ * on the other side of the hive are the shoot spots. Only right after an auto does TeleOp continue from
+ * where the robot is.
  *
  * The chassis is driven only through the Pedro Follower (not robot.drive), because the Follower writes
  * the drive motors on every update.
@@ -35,8 +40,10 @@ import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 public abstract class BaseTeleOp extends LinearOpMode {
     private static final double MATCH_S = 120;
     private static final double TRIGGER = 0.2;
-    /** Stick deflection that counts as the driver wanting control back. */
-    private static final double STICK = 0.15;
+    /** Stick deflection below which the sticks count as released. */
+    private static final double STICK_RELEASED = 0.15;
+    /** Stick deflection that takes control back from the Follower. High, so a light touch doesn't. */
+    private static final double STICK_TAKEOVER = 0.5;
 
     protected Robot robot;
     protected Follower follower;
@@ -47,7 +54,7 @@ public abstract class BaseTeleOp extends LinearOpMode {
 
     /** Where the Follower is parking or holding the robot; null while the driver has control. */
     private Pose target = null;
-    /** The driver took control back (or the shot timed out): don't park again until out of range. */
+    /** The driver took control back (or the shot timed out): don't park again until Square or out of range. */
     private boolean declined = false;
     /** The driver usually still has the sticks pushed when parking starts, so wait for a release first. */
     private boolean sticksReleased = false;
@@ -59,9 +66,9 @@ public abstract class BaseTeleOp extends LinearOpMode {
     /** The gamepad that controls the shooter. */
     protected abstract Gamepad operator();
 
-    /** Pose at INIT. lastPose is where the previous OpMode (normally autonomous) ended, or null. */
-    protected Pose startPose(Pose lastPose) {
-        return lastPose != null ? lastPose : ShootSpots.audience(red);
+    /** Reference pose. autoPose is where an auto that ran just before ended, or null. */
+    protected Pose startPose(Pose autoPose) {
+        return autoPose != null ? autoPose : ShootSpots.audience(red);
     }
 
     /** Share button: the robot is standing on a known spot, so correct the position. */
@@ -80,30 +87,51 @@ public abstract class BaseTeleOp extends LinearOpMode {
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
         // Read before create(), which starts recording the pose again.
-        Pose lastPose = org.firstinspires.ftc.teamcode.pedro.Constants.lastPose;
-        red = lastPose != null && lastPose.x() < ShootSpots.FIELD / 2;
+        Pose autoPose = org.firstinspires.ftc.teamcode.pedro.Constants.lastPose;
+        boolean started = false;
+        try {
+            init(autoPose);
+            started = opModeIsActive();
+            if (started) drive(autoPose);
+        } finally {
+            // Only an auto may hand over its pose: the robot is usually carried between TeleOp runs.
+            org.firstinspires.ftc.teamcode.pedro.Constants.lastPose = started ? null : autoPose;
+        }
+    }
+
+    private void init(Pose autoPose) {
+        red = autoPose != null && autoPose.x() < ShootSpots.FIELD / 2;
         assist = assistAvailable();
 
         robot = new Robot(hardwareMap);
         // Built after Robot so Pedro's motor directions are the ones in effect.
         follower = org.firstinspires.ftc.teamcode.pedro.Constants.create(hardwareMap);
-        follower.setPose(startPose(lastPose));
+        follower.setPose(startPose(autoPose));
         shootSequence = new ShootSequence(robot);
+
+        sleep(500); // let the Pinpoint settle, like the Pedro tests
+        follower.setPose(startPose(autoPose));
 
         while (opModeInInit()) {
             boolean toBlue = gamepad1.dpadLeftWasPressed(), toRed = gamepad1.dpadRightWasPressed();
             if (toBlue || toRed) {
                 red = toRed;
-                if (lastPose == null) follower.setPose(startPose(null));
+                if (autoPose == null) follower.setPose(startPose(null));
             }
             if (gamepad1.shareWasPressed()) fixPosition();
             follower.update();
 
             telemetry.addLine("D-pad left = BLUE, right = RED");
-            telemetry.addLine("Wrong pose? Put the robot on a shoot spot and press Share.");
+            telemetry.addLine(autoPose != null
+                    ? "Continuing from auto. Wrong pose? Stand on a shoot spot and press Share."
+                    : "Place the robot at the start pose, then press START.");
             addDriveTelemetry();
             telemetry.update();
         }
+    }
+
+    private void drive(Pose autoPose) {
+        if (autoPose == null) follower.setPose(startPose(null));
 
         // Buttons pressed during INIT must not act at START.
         gamepad1.resetEdgeDetection();
@@ -131,10 +159,10 @@ public abstract class BaseTeleOp extends LinearOpMode {
 
     protected void handleOperator(Gamepad gp) {
         if (gp.squareWasPressed()) {
-            if (shootSequence.isActive()) {
+            if (shootSequence.isActive() && (!declined || shootSequence.isShooting())) {
                 shootSequence.cancel();
             } else {
-                shootSequence.prepare();
+                shootSequence.prepare(); // no effect if already spinning: then this only parks again
                 declined = false;
             }
         }
@@ -146,7 +174,7 @@ public abstract class BaseTeleOp extends LinearOpMode {
         if (shootSequence.isFeeding()) return;
 
         boolean reverse = gp.circle;
-        boolean collect = gamepad1.right_trigger > TRIGGER;
+        boolean collect = gamepad1.right_trigger > TRIGGER || gamepad2.right_trigger > TRIGGER;
         Transfer.State transfer = reverse ? Transfer.State.REVERSE
                 : collect ? Transfer.State.FORWARD : Transfer.State.OFF;
         robot.intake.setState(reverse ? Intake.State.REVERSE : collect ? Intake.State.ON : Intake.State.OFF);
@@ -157,10 +185,8 @@ public abstract class BaseTeleOp extends LinearOpMode {
     protected void handleDriver(Gamepad gp) {
         if (gp.shareWasPressed()) fixPosition();
 
-        boolean sticksMoved = Math.abs(gp.left_stick_x) > STICK
-                || Math.abs(gp.left_stick_y) > STICK
-                || Math.abs(gp.right_stick_x) > STICK;
-        updateTarget(sticksMoved);
+        updateTarget(Math.max(Math.abs(gp.right_stick_x),
+                Math.max(Math.abs(gp.left_stick_x), Math.abs(gp.left_stick_y))));
 
         if (target != null) {
             // When the path is done (or the Follower stopped), keep holding the target.
@@ -174,7 +200,7 @@ public abstract class BaseTeleOp extends LinearOpMode {
     }
 
     /** Decide whether the Follower or the driver has the chassis. */
-    private void updateTarget(boolean sticksMoved) {
+    private void updateTarget(double stick) {
         boolean shooting = shootSequence.isShooting();
         boolean timedOut = wasShooting && !shooting && shootSequence.isActive();
         wasShooting = shooting;
@@ -201,9 +227,9 @@ public abstract class BaseTeleOp extends LinearOpMode {
                 goTo(follower.pose()); // not parking: hold and fire from here
             }
         } else if (!shooting) {
-            if (!sticksMoved) {
+            if (stick < STICK_RELEASED) {
                 sticksReleased = true;
-            } else if (sticksReleased) {
+            } else if (sticksReleased && stick > STICK_TAKEOVER) {
                 target = null;
                 declined = true;
             }
@@ -261,6 +287,14 @@ public abstract class BaseTeleOp extends LinearOpMode {
         telemetry.addData("Pose", "x %.1f  y %.1f  heading %.0f°", p.x(), p.y(), Math.toDegrees(p.heading()));
         telemetry.addData("Drive", target != null ? "PARKING / HOLDING"
                 : shootSequence.isShooting() ? "LOCKED" : "driver");
-        telemetry.addData("Parking assist", assist ? "on" : "OFF");
+        if (assistAvailable()) {
+            telemetry.addData("Parking", "%s  (%.0f in from spot)",
+                    !assist ? "OFF, Options to enable"
+                            : target != null ? "active"
+                            : !shootSequence.isActive() ? "press Square"
+                            : declined ? "paused, Square to park again"
+                            : "too far",
+                    p.distance(ShootSpots.nearest(p, red)));
+        }
     }
 }

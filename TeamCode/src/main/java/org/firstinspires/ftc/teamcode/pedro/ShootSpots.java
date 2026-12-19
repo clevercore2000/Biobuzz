@@ -33,9 +33,10 @@ public final class ShootSpots {
 
     /** The nearest spot if the robot is inside that side's margin, otherwise null. */
     public static Pose inRange(Pose robot, boolean red) {
-        if (robot.distance(audience(red)) <= ShootSpot.AUDIENCE_MARGIN_IN) return audience(red);
-        if (robot.distance(rear(red)) <= ShootSpot.REAR_MARGIN_IN) return rear(red);
-        return null;
+        Pose spot = nearest(robot, red);
+        boolean audienceSide = spot.y() < FIELD / 2;
+        return robot.distance(spot) <= (audienceSide ? ShootSpot.AUDIENCE_MARGIN_IN : ShootSpot.REAR_MARGIN_IN)
+                ? spot : null;
     }
 
     /** Self-check, run off the robot with the compiled classes and Pedro core on the classpath (java -ea). */
@@ -55,6 +56,8 @@ public final class ShootSpots {
         assert same(inRange(new Pose(83.5, 115.3), false), 83.5, 135.2, -90) : "rear has its own margin";
         assert inRange(new Pose(83.5, 115.1), false) == null : "just outside rear margin";
         assert inRange(new Pose(83.5, 8.8), true) == null : "the other alliance's spot doesn't count";
+        ShootSpot.AUDIENCE_MARGIN_IN = ShootSpot.REAR_MARGIN_IN = 100;
+        assert same(inRange(new Pose(83.5, 80), false), 83.5, 135.2, -90) : "overlapping margins use the robot's half";
         System.out.println("ShootSpots OK");
     }
 

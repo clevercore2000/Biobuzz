@@ -25,7 +25,7 @@ A fresh git worktree needs `local.properties` (gitignored, holds `sdk.dir`) copi
 
 **Sequences** (`sequences/`) are non-blocking state machines over subsystem state, updated every loop *before* the robot update. `ShootSequence` owns intake and transfer while `isFeeding()`, so operator code must not write them then.
 
-**TeleOp.** `BaseTeleOp` holds the loop and control scheme (`docs/teleop-controls.md`; keep the two in sync). Subclasses choose the `operator()` gamepad and extend it through hooks (`startPose`, `fixPosition`, `assistAvailable`, `onLoop`) rather than overriding the loop. It drives through the `Follower`, which parks on a `pedro.ShootSpots` spot while the shoot sequence is active. Its start pose is `pedro.Constants.lastPose`, recorded by every `Follower` from `create()`, so autos need no extra code.
+**TeleOp.** `BaseTeleOp` holds the loop and control scheme (`docs/teleop-controls.md`; keep the two in sync). Subclasses choose the `operator()` gamepad and extend it through hooks (`startPose`, `fixPosition`, `assistAvailable`, `onLoop`) rather than overriding the loop. It drives through the `Follower`, which parks on a `pedro.ShootSpots` spot while the shoot sequence is active. The position reference is the start pose in `ShootSpot`, which with its mirror is also the shoot spot. Only right after an auto does TeleOp start from `pedro.Constants.lastPose`, which every `Follower` from `create()` records (autos need no extra code) and TeleOps clear when they end.
 
 **Outtake.** Everything is in RPM except inside `VelocityController`, which sees 0..1 (`RPM / MAX_MOTOR_RPM`); all gains are in those units. It runs feedforward (battery-voltage compensated) + PI on motors in `RUN_WITHOUT_ENCODER`.
 
